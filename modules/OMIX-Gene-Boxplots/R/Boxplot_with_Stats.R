@@ -1312,7 +1312,8 @@ gene_boxplot_with_stats <- function(
   export_plot_width = 5,
   export_plot_height = 5.5,
   export_plot_dpi = 300,
-  export_stats_file = NULL
+  export_stats_file = NULL,
+  compute_statistics = TRUE
 ) {
   font_scaling <- match.arg(font_scaling)
   p_adjust_method <- match.arg(p_adjust_method)
@@ -1507,7 +1508,7 @@ gene_boxplot_with_stats <- function(
     )
   }
 
-  stats_result <- compute_stats(
+  stats_result <- if (!compute_statistics) list(stats = tibble::tibble(gene = character(), p_adj = numeric()), letters = NULL) else compute_stats(
     df_long,
     method = switch(
       statistical_method,
@@ -1591,7 +1592,7 @@ gene_boxplot_with_stats <- function(
     right_margin = right_margin,
     top_margin = top_margin,
     bottom_margin = bottom_margin,
-    statistical_method_label = if (length(covariate_columns)) {
+    statistical_method_label = if (!compute_statistics) "No statistical test" else if (length(covariate_columns)) {
       paste0(
         statistical_method,
         " adjusted for ",
