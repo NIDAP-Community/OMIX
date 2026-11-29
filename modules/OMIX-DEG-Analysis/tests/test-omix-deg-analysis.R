@@ -642,5 +642,71 @@ expect_error_text(omix_deg_analysis(
   contrast_variable_columns = "Condition", contrasts = "B-A", analysis_mode = "sct_mean_expression",
   normalization_factors = release_factors), "apply only to analysis_mode = 'raw_counts'")
 
-message("OMIX DEG released-normalization, blocked-pairing, and numeric-covariate tests passed")
+# --- Whole supplied matrix normalization -----------------------------------------
+# normalization_scope = "supplied_matrix" filters and normalizes every column of
+# Dataset first; a subset must then equal the whole-matrix voom log2CPM, and the
+# same factors must give the same result as passing them as normalization_factors.
+whole_keep <- rowSums(edgeR::cpm(release_counts) > 0.1) >= 3L
+whole_dge <- edgeR::calcNormFactors(edgeR::DGEList(release_counts[whole_keep, ]), method = "TMM")
+whole_log_cpm <- limma::voom(whole_dge, normalize.method = "none", span = 0.5, adaptive.span = FALSE)$E
+whole <- run_release(normalization_scope = "supplied_matrix")
+stopifnot(
+  isTRUE(all.equal(as.matrix(whole[, subset_samples]), whole_log_cpm[, subset_samples],
+                   tolerance = 1e-12, check.attributes = FALSE)),
+  identical(attr(whole, "omix_deg_run")$normalization_factor_source, "computed_on_supplied_matrix"),
+  identical(attr(whole, "omix_deg_run")$normalization_scope, "supplied_matrix"),
+  identical(attr(whole, "omix_deg_run")$whole_matrix_normalization$samples, ncol(release_counts)),
+  identical(attr(whole, "omix_deg_run")$whole_matrix_normalization$genes_kept, sum(whole_keep)),
+  identical(attr(whole, "omix_deg_run")$genes_modelled, sum(whole_keep))
+)
+# Equal to supplying the whole-matrix factors (no filtering removed genes here)
+stopifnot(sum(whole_keep) == nrow(release_counts),
+          isTRUE(all.equal(whole[["B-A_tstat"]], with_factors[["B-A_tstat"]], tolerance = 1e-12)))
+# A stricter whole-matrix filter removes genes for every comparison alike
+release_cpm <- edgeR::cpm(release_counts)
+strict_threshold <- unname(stats::quantile(release_cpm, 0.6))
+strict <- run_release(normalization_scope = "supplied_matrix", whole_matrix_cpm_threshold = strict_threshold,
+                      whole_matrix_min_samples = 6L)
+strict_keep <- rowSums(release_cpm > strict_threshold) >= 6L
+stopifnot(identical(attr(strict, "omix_deg_run")$genes_modelled, sum(strict_keep)),
+          sum(strict_keep) < nrow(release_counts), sum(strict_keep) > 0L,
+          setequal(strict$GeneName, rownames(release_counts)[strict_keep]))
+# Default scope is unchanged
+stopifnot(identical(attr(recomputed, "omix_deg_run")$normalization_scope, "selected_samples"))
+expect_error_text(run_release(normalization_scope = "supplied_matrix", filter_low_expression = TRUE),
+                  "set filter_low_expression = FALSE")
+expect_error_text(run_release(normalization_scope = "supplied_matrix", normalization_factors = release_factors),
+                  "not both")
+expect_error_text(run_release(normalization_scope = "supplied_matrix", normalization_method = "TMM + Quantile"),
+                  "supports library-size profiles only")
+expect_error_text(run_release(normalization_scope = "supplied_matrix", whole_matrix_min_samples = 1.5),
+                  "whole_matrix_min_samples must be one positive whole number")
+expect_error_text(run_release(normalization_scope = "supplied_matrix", whole_matrix_min_samples = 0),
+                  "use low_count_filter = 'none'")
+# Pre-filtered counts: low_count_filter = "none" keeps every gene; with the
+# strict rule applied first, it reproduces the strict result exactly.
+prefiltered_dataset <- release_dataset[strict_keep, ]
+prefiltered <- omix_deg_analysis(
+  Dataset = prefiltered_dataset, Metadata_Table = release_metadata, sample_names_column = "Sample",
+  samples_to_include = subset_samples, gene_names_column = "Gene", contrast_variable_columns = "Condition",
+  contrasts = "B-A", return_batch_corrected_values = FALSE,
+  normalization_scope = "supplied_matrix", low_count_filter = "none")
+stopifnot(
+  identical(attr(prefiltered, "omix_deg_run")$genes_modelled, sum(strict_keep)),
+  identical(attr(prefiltered, "omix_deg_run")$whole_matrix_normalization$low_count_filter, "none"),
+  identical(attr(strict, "omix_deg_run")$whole_matrix_normalization$low_count_filter, "cpm")
+)
+# Re-applying the same CPM rule to already-filtered counts changes nothing.
+refiltered <- omix_deg_analysis(
+  Dataset = release_dataset[whole_keep, ], Metadata_Table = release_metadata, sample_names_column = "Sample",
+  samples_to_include = subset_samples, gene_names_column = "Gene", contrast_variable_columns = "Condition",
+  contrasts = "B-A", return_batch_corrected_values = FALSE,
+  normalization_scope = "supplied_matrix", low_count_filter = "cpm")
+stopifnot(isTRUE(all.equal(refiltered[["B-A_tstat"]], whole[["B-A_tstat"]], tolerance = 1e-12)))
+paired_whole <- run_release(normalization_scope = "supplied_matrix", donor_variable_column = "Donor",
+                            paired_design = "blocked")
+stopifnot(identical(attr(paired_whole, "omix_deg_run")$model_type, "paired_blocked"),
+          isTRUE(all.equal(paired_whole[["B-A_tstat"]], blocked[["B-A_tstat"]], tolerance = 1e-12)))
+
+message("OMIX DEG released-normalization, whole-matrix, blocked-pairing, and numeric-covariate tests passed")
 message("OMIX DEG raw-count, Harmony-mean, and SCTransform-mean model tests passed")

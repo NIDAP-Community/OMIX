@@ -97,6 +97,10 @@ option_list <- list(
   make_option("--write_normalization_diagnostics", type = "character", default = "auto"),
   make_option("--summarization_method", type = "character", default = "auto"),
   make_option("--normalization_factors", type = "character", default = "", help = "Optional table of released library sizes and TMM factors (sample column or sample_name, library_size, norm_factor or tmm_factor). When given, factors are not recomputed on the selected samples and low-expression filtering must stay off [default: blank]"),
+  make_option("--normalization_scope", type = "character", default = "selected_samples", help = "selected_samples: filter and normalize only the compared samples; supplied_matrix: filter low-count genes and compute normalization factors on every sample column of --counts, then select the compared samples [default: %default]"),
+  make_option("--low_count_filter", type = "character", default = "cpm", help = "supplied_matrix only. cpm: filter unfiltered counts with the CPM rule below; none: counts were already filtered upstream, keep every gene [default: %default]"),
+  make_option("--whole_matrix_cpm_threshold", type = "double", default = 0.1, help = "supplied_matrix gene filter: CPM strictly above this value [default: %default]"),
+  make_option("--whole_matrix_min_samples", type = "integer", default = 3L, help = "supplied_matrix gene filter: in at least this many samples of the whole matrix [default: %default]"),
   make_option("--paired_design", type = "character", default = "duplicate_correlation", help = "How --donor_variable_column is modelled: duplicate_correlation or blocked (donor as a fixed effect) [default: %default]"),
   make_option("--numeric_covariate_columns", type = "character", default = "", help = "Comma-separated covariate columns (also listed in --covariate_columns) to model as numeric, centred and scaled"),
   make_option("--output_dir", type = "character", default = "results")
@@ -190,6 +194,10 @@ results <- omix_deg_analysis(
   remove_donor_effect_for_downstream = as_auto_logical(opt$remove_donor_effect_for_downstream, "remove_donor_effect_for_downstream"),
   summarization_method = opt$summarization_method,
   normalization_factors = normalization_factors,
+  normalization_scope = tolower(trimws(opt$normalization_scope)),
+  low_count_filter = tolower(trimws(opt$low_count_filter)),
+  whole_matrix_cpm_threshold = opt$whole_matrix_cpm_threshold,
+  whole_matrix_min_samples = opt$whole_matrix_min_samples,
   paired_design = tolower(trimws(opt$paired_design)),
   numeric_covariate_columns = split_csv(opt$numeric_covariate_columns)
 )
@@ -228,6 +236,15 @@ writeLines(c(
   ),
   paste("normalization profile:", run_summary$normalization_method),
   paste("normalization factor source:", run_summary$normalization_factor_source),
+  paste("normalization scope:", run_summary$normalization_scope),
+  paste(
+    "whole-matrix normalization:",
+    if (is.null(run_summary$whole_matrix_normalization)) "not used" else with(run_summary$whole_matrix_normalization, paste0(
+      samples, " samples; genes ", genes_kept, " of ", genes_before_filtering, " kept (",
+      if (identical(low_count_filter, "none")) "no filter: counts declared pre-filtered" else
+        paste0("CPM > ", cpm_threshold, " in >= ", min_samples, " samples"), ")"
+    ))
+  ),
   paste("paired design:", run_summary$paired_design),
   paste("numeric covariates:", if (length(run_summary$numeric_covariates)) paste(run_summary$numeric_covariates, collapse = ", ") else "none"),
   paste("library-size normalization:", run_summary$library_size_normalization),

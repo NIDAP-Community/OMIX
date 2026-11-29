@@ -68,6 +68,21 @@
 #'   and low-expression filtering is not allowed: the selected samples keep the
 #'   normalization of the whole release. Default: `NULL` (factors are computed
 #'   from the selected samples, as before).
+#' @param normalization_scope Which samples define the library-size
+#'   normalization when `normalization_factors` is not supplied:
+#'   `"selected_samples"` (default; filter and normalize only the samples in
+#'   the comparison, as before) or `"supplied_matrix"` (first filter low-count
+#'   genes and compute normalization factors on every sample column of
+#'   `Dataset`, then select the comparison samples). The latter makes results
+#'   independent of which samples a comparison uses.
+#' @param low_count_filter Low-count gene filter for
+#'   `normalization_scope = "supplied_matrix"`, declared by the caller rather
+#'   than inferred: `"cpm"` (default) keeps genes with CPM strictly above
+#'   `whole_matrix_cpm_threshold` in at least `whole_matrix_min_samples`
+#'   samples of the whole matrix, for unfiltered counts; `"none"` keeps every
+#'   gene, for counts already filtered upstream (for example a released matrix).
+#' @param whole_matrix_cpm_threshold,whole_matrix_min_samples The `"cpm"` rule.
+#'   Defaults `0.1` and `3` (the IODC release rule).
 #' @param paired_design How `donor_variable_column` enters the model:
 #'   `"duplicate_correlation"` (default) estimates a consensus within-donor
 #'   correlation; `"blocked"` adds the donor as a fixed effect, the classical
@@ -140,10 +155,16 @@
   remove_donor_effect_for_downstream = !is.null(donor_variable_column),
   summarization_method = "sum",
   normalization_factors = NULL,
+  normalization_scope = c("selected_samples", "supplied_matrix"),
+  low_count_filter = c("cpm", "none"),
+  whole_matrix_cpm_threshold = 0.1,
+  whole_matrix_min_samples = 3L,
   paired_design = c("duplicate_correlation", "blocked"),
   numeric_covariate_columns = NULL
 ) {
   paired_design <- match.arg(paired_design)
+  normalization_scope <- match.arg(normalization_scope)
+  low_count_filter <- match.arg(low_count_filter)
   required_packages <- c("edgeR", "limma")
   unavailable <- required_packages[!vapply(
     required_packages,
@@ -170,11 +191,32 @@
     stop("paired_design = 'blocked' requires donor_variable_column.")
   }
   supplied_factors <- !is.null(normalization_factors)
+  whole_matrix <- identical(normalization_scope, "supplied_matrix")
   if (supplied_factors && isTRUE(filter_low_expression)) {
     stop(
       "normalization_factors keeps the gene set and normalization of the released dataset; ",
       "set filter_low_expression = FALSE."
     )
+  }
+  if (whole_matrix && supplied_factors) {
+    stop("Use either normalization_factors or normalization_scope = 'supplied_matrix', not both.")
+  }
+  if (whole_matrix && isTRUE(filter_low_expression)) {
+    stop(
+      "normalization_scope = 'supplied_matrix' filters genes on the whole matrix ",
+      "(whole_matrix_cpm_threshold, whole_matrix_min_samples); set filter_low_expression = FALSE."
+    )
+  }
+  if (whole_matrix) {
+    if (!is.numeric(whole_matrix_cpm_threshold) || length(whole_matrix_cpm_threshold) != 1L ||
+        !is.finite(whole_matrix_cpm_threshold) || whole_matrix_cpm_threshold < 0) {
+      stop("whole_matrix_cpm_threshold must be one non-negative number.")
+    }
+    if (!is.numeric(whole_matrix_min_samples) || length(whole_matrix_min_samples) != 1L ||
+        !is.finite(whole_matrix_min_samples) || whole_matrix_min_samples < 1 ||
+        whole_matrix_min_samples != round(whole_matrix_min_samples)) {
+      stop("whole_matrix_min_samples must be one positive whole number; use low_count_filter = 'none' to keep every gene.")
+    }
   }
 
   if (length(contrast_variable_columns) < 1L || length(contrast_variable_columns) > 2L) {
@@ -332,6 +374,61 @@
   )
   storage.mode(raw_counts) <- "numeric"
 
+  whole_matrix_summary <- NULL
+  if (whole_matrix) {
+    if (!identical(normalization_profile[["voom_scale"]], "none")) {
+      stop(
+        "normalization_scope = 'supplied_matrix' supports library-size profiles only ",
+        "(TMM, TMMwsp, RLE, Upper Quartile), not voom-scale normalization."
+      )
+    }
+    all_sample_columns <- setdiff(colnames(Dataset), gene_names_column)
+    whole_counts <- as.matrix(Dataset[, all_sample_columns, drop = FALSE])
+    if (!is.numeric(whole_counts)) {
+      stop(
+        "normalization_scope = 'supplied_matrix' uses every non-gene column of Dataset as a sample; ",
+        "remove non-numeric columns from the count table."
+      )
+    }
+    storage.mode(whole_counts) <- "numeric"
+    if (any(!is.finite(whole_counts)) || any(whole_counts < 0)) {
+      stop("Raw counts must be finite, non-negative numeric values.")
+    }
+    whole_counts <- .omix_deg_summarize_rows(whole_counts, gene_ids, summarization_method)
+    whole_counts <- whole_counts[rownames(raw_counts), , drop = FALSE]
+    if (identical(low_count_filter, "cpm")) {
+      whole_cpm <- edgeR::cpm(whole_counts)
+      whole_keep <- rowSums(whole_cpm > whole_matrix_cpm_threshold) >= whole_matrix_min_samples
+      rm(whole_cpm)
+    } else {
+      whole_keep <- rep(TRUE, nrow(whole_counts))
+    }
+    if (!any(whole_keep)) {
+      stop("No genes passed the whole-matrix CPM filter.")
+    }
+    whole_dge <- edgeR::calcNormFactors(
+      edgeR::DGEList(counts = whole_counts[whole_keep, , drop = FALSE]),
+      method = normalization_profile[["library_size"]]
+    )
+    whole_matrix_summary <- list(
+      samples = ncol(whole_counts),
+      genes_before_filtering = nrow(whole_counts),
+      genes_kept = sum(whole_keep),
+      low_count_filter = low_count_filter,
+      cpm_threshold = if (identical(low_count_filter, "cpm")) whole_matrix_cpm_threshold else NA_real_,
+      min_samples = if (identical(low_count_filter, "cpm")) whole_matrix_min_samples else NA_integer_
+    )
+    raw_counts <- raw_counts[whole_keep, , drop = FALSE]
+    normalization_factors <- data.frame(
+      sample = colnames(whole_dge),
+      library_size = whole_dge$samples$lib.size,
+      norm_factor = whole_dge$samples$norm.factors,
+      stringsAsFactors = FALSE
+    )
+    names(normalization_factors)[1L] <- sample_names_column
+    rm(whole_counts, whole_dge)
+  }
+
   group_design <- stats::model.matrix(~ 0 + .omix_group, data = sample_metadata)
   colnames(group_design) <- unname(group_levels)
 
@@ -400,7 +497,7 @@
     )
   }
 
-  if (supplied_factors) {
+  if (supplied_factors || whole_matrix) {
     factor_table <- as.data.frame(normalization_factors, check.names = FALSE)
     if (!"norm_factor" %in% names(factor_table) && "tmm_factor" %in% names(factor_table)) {
       factor_table$norm_factor <- factor_table$tmm_factor
@@ -444,11 +541,11 @@
         ". Supply the released count matrix unchanged."
       )
     }
-    if (!identical(normalization_profile[["library_size"]], "TMM") ||
-        !identical(normalization_profile[["voom_scale"]], "none")) {
+    if (supplied_factors && (!identical(normalization_profile[["library_size"]], "TMM") ||
+        !identical(normalization_profile[["voom_scale"]], "none"))) {
       stop("normalization_factors can only be used with normalization_method = 'TMM'.")
     }
-    # Factors of a whole release need not multiply to one over a subset.
+    # Factors of a whole release or matrix need not multiply to one over a subset.
     dge <- suppressWarnings(edgeR::DGEList(
       counts = raw_counts,
       lib.size = supplied_library_size,
@@ -471,7 +568,7 @@
     prior.count = 0.5,
     normalized.lib.sizes = FALSE
   )
-  if (!supplied_factors) {
+  if (!supplied_factors && !whole_matrix) {
     dge <- edgeR::calcNormFactors(dge, method = normalization_profile[["library_size"]])
   }
   write_diagnostics <- isTRUE(normalization_diagnostics) && !is.null(diagnostics_output_dir)
@@ -655,7 +752,15 @@
     } else {
       normalization_profile[["library_size"]]
     },
-    normalization_factor_source = if (supplied_factors) "supplied" else "computed_on_selected_samples",
+    normalization_factor_source = if (supplied_factors) {
+      "supplied"
+    } else if (whole_matrix) {
+      "computed_on_supplied_matrix"
+    } else {
+      "computed_on_selected_samples"
+    },
+    normalization_scope = if (supplied_factors) "supplied_factors" else normalization_scope,
+    whole_matrix_normalization = whole_matrix_summary,
     paired_design = if (length(donor_variable_column) == 1L) paired_design else "none",
     contrast_estimation = if (exact_contrasts) "refit_per_contrast" else "contrasts_fit",
     numeric_covariates = numeric_covariate_columns,
@@ -736,6 +841,10 @@ omix_deg_analysis <- function(
   remove_donor_effect_for_downstream = NULL,
   summarization_method = NULL,
   normalization_factors = NULL,
+  normalization_scope = "selected_samples",
+  low_count_filter = "cpm",
+  whole_matrix_cpm_threshold = 0.1,
+  whole_matrix_min_samples = 3L,
   paired_design = "duplicate_correlation",
   numeric_covariate_columns = NULL
 ) {
@@ -746,7 +855,8 @@ omix_deg_analysis <- function(
   donor_variable_column <- .omix_deg_optional_columns(donor_variable_column)
 
   if (is.null(filter_low_expression)) {
-    filter_low_expression <- identical(analysis_mode, "raw_counts") && is.null(normalization_factors)
+    filter_low_expression <- identical(analysis_mode, "raw_counts") && is.null(normalization_factors) &&
+      !identical(normalization_scope, "supplied_matrix")
   }
   if (is.null(normalization_method) || identical(normalization_method, "auto")) {
     normalization_method <- if (identical(analysis_mode, "raw_counts")) "TMM" else "None"
@@ -802,14 +912,18 @@ omix_deg_analysis <- function(
       remove_donor_effect_for_downstream = remove_donor_effect_for_downstream,
       summarization_method = summarization_method,
       normalization_factors = normalization_factors,
+      normalization_scope = normalization_scope,
+      low_count_filter = low_count_filter,
+      whole_matrix_cpm_threshold = whole_matrix_cpm_threshold,
+      whole_matrix_min_samples = whole_matrix_min_samples,
       paired_design = paired_design,
       numeric_covariate_columns = numeric_covariate_columns
     ))
   }
   if (!is.null(normalization_factors) || !identical(paired_design, "duplicate_correlation") ||
-      length(numeric_covariate_columns) > 0L) {
+      length(numeric_covariate_columns) > 0L || !identical(normalization_scope, "selected_samples")) {
     stop(
-      "normalization_factors, paired_design = 'blocked' and numeric_covariate_columns ",
+      "normalization_factors, normalization_scope, paired_design = 'blocked' and numeric_covariate_columns ",
       "apply only to analysis_mode = 'raw_counts'.",
       call. = FALSE
     )

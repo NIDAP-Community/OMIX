@@ -17,6 +17,15 @@
   voom designs. The run summary records the factor source, paired design,
   numeric covariates and contrast estimation. Defaults and results without
   these options are unchanged (verified byte-identical to 1.0.0 on fixtures).
+  `normalization_scope = "supplied_matrix"` (`--normalization_scope`) filters
+  low-count genes and computes normalization factors on every sample column of
+  the count table, then selects the compared samples, so results do not depend
+  on which samples a comparison uses. The caller declares the matrix state with
+  `low_count_filter` (`--low_count_filter`): `cpm` (default) applies CPM >
+  `whole_matrix_cpm_threshold` in at least `whole_matrix_min_samples` samples
+  (defaults 0.1 and 3) for unfiltered counts; `none` keeps every gene for counts
+  filtered upstream. Low-expression filtering on the compared samples must stay
+  off in this mode. The run summary records the scope, filter and gene counts.
   Backward-compatible minor version 1.1.0; interface version 3 unchanged.
 
 - Breaking default update: `--contrasts` is now blank by default rather than

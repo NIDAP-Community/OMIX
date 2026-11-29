@@ -219,6 +219,38 @@ Normalization does not replace modelling known technical batch variables. The
 diagnostic plots above are written by default; disable them with
 `--write_normalization_diagnostics false`.
 
+### Whole-matrix normalization
+
+By default, genes are filtered and normalization factors computed on the
+samples of the comparison only. To normalize the whole supplied matrix first,
+then select the comparison samples, use `--normalization_scope supplied_matrix`
+and declare whether the counts still need a low-count filter:
+
+```bash
+# Unfiltered counts: keep genes with CPM > 0.5 in at least 10 samples
+Rscript scripts/run_deg_analysis.R --counts counts.tsv --metadata metadata.tsv \
+  --gene_names_column Gene --sample_names_column Sample \
+  --contrast_variable_columns Group --contrasts Tumor-Normal \
+  --normalization_scope supplied_matrix --low_count_filter cpm \
+  --whole_matrix_cpm_threshold 0.5 --whole_matrix_min_samples 10 --output_dir results
+
+# Counts already filtered upstream: keep every gene
+  ... --normalization_scope supplied_matrix --low_count_filter none ...
+```
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `--low_count_filter` | `cpm` filters the whole matrix; `none` keeps every gene | `cpm` |
+| `--whole_matrix_cpm_threshold` | Keep a gene if its CPM is above this value… | `0.1` |
+| `--whole_matrix_min_samples` | …in at least this many samples of the whole matrix | `3` |
+
+Every non-gene column of the count table is treated as a sample. The filter and
+factors are therefore the same for every comparison drawn from that table.
+Filter-on-comparison (`--filter_low_expression`) must stay off in this mode,
+and the normalization profile must be a library-size profile (`TMM`, `TMMwsp`,
+`RLE`, `Upper Quartile`). Applying the same CPM rule again to counts already
+filtered by it removes nothing and gives the same result.
+
 ### Released whole-dataset normalization
 
 When the counts come from a release whose normalization was computed once on
