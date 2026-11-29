@@ -1,6 +1,6 @@
 name: omix-deg-analysis
 display_name: OMIX-DEG-Analysis
-version: 1.1.0
+version: 1.1.1
 interface_version: 3
 module_type: differential-expression
 status: review

@@ -624,6 +624,34 @@ stopifnot(
   !isTRUE(all.equal(numeric_cov[["B-A_tstat"]], with_factors[["B-A_tstat"]])),
   identical(attr(factor_cov, "omix_deg_run")$modeled_covariates, "Site")
 )
+# A numeric covariate triggers an exact refit, which must retain the donor
+# correlation estimated by the two-pass repeated-measures voom workflow.
+numeric_repeated <- run_release(normalization_factors = release_factors,
+  donor_variable_column = "Donor", covariate_columns = "Integrity",
+  numeric_covariate_columns = "Integrity")
+repeated_design <- cbind(A = as.numeric(subset_meta$Condition == "A"),
+                         B = as.numeric(subset_meta$Condition == "B"),
+                         covariate_1 = as.numeric(scale(subset_meta$Integrity)))
+repeated_donor <- factor(subset_meta$Donor)
+first_voom <- limma::voom(reference_dge, repeated_design, normalize.method = "none",
+                          span = 0.5, adaptive.span = FALSE)
+first_corr <- limma::duplicateCorrelation(first_voom, repeated_design, block = repeated_donor)$consensus.correlation
+second_voom <- limma::voom(reference_dge, repeated_design, normalize.method = "none",
+                           block = repeated_donor, correlation = first_corr,
+                           span = 0.5, adaptive.span = FALSE)
+second_corr <- limma::duplicateCorrelation(second_voom, repeated_design, block = repeated_donor)$consensus.correlation
+contrast <- limma::makeContrasts(`B-A` = B - A, levels = repeated_design)
+repeated_refit_design <- limma::contrastAsCoef(repeated_design, contrast[, 1L], first = TRUE)$design
+repeated_ref <- limma::topTable(limma::eBayes(limma::lmFit(second_voom, repeated_refit_design,
+                           block = repeated_donor, correlation = second_corr)),
+                           coef = 1L, number = Inf, sort.by = "none")
+unblocked_ref <- limma::topTable(limma::eBayes(limma::lmFit(second_voom, repeated_refit_design)),
+                                coef = 1L, number = Inf, sort.by = "none")
+stopifnot(isTRUE(all.equal(numeric_repeated[["B-A_logFC"]], repeated_ref$logFC, tolerance = 1e-10)),
+          isTRUE(all.equal(numeric_repeated[["B-A_tstat"]], repeated_ref$t, tolerance = 1e-10)),
+          isTRUE(all.equal(numeric_repeated[["B-A_pval"]], repeated_ref$P.Value, tolerance = 1e-10)),
+          isTRUE(all.equal(numeric_repeated[["B-A_adjpval"]], repeated_ref$adj.P.Val, tolerance = 1e-10)),
+          max(abs(repeated_ref$t - unblocked_ref$t)) > 1e-4)
 expect_error_text(run_release(normalization_factors = release_factors, numeric_covariate_columns = "Integrity"),
                   "must also be listed in covariate_columns")
 expect_error_text(run_release(normalization_factors = release_factors, covariate_columns = "Site",

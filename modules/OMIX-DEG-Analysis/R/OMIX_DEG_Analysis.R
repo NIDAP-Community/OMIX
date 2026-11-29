@@ -659,7 +659,13 @@
   if (exact_contrasts) {
     per_contrast <- lapply(seq_len(ncol(contrast_matrix)), function(index) {
       reparametrized <- limma::contrastAsCoef(design, contrast_matrix[, index], first = TRUE)
-      limma::eBayes(limma::lmFit(voom_expression, reparametrized$design))
+      refit <- if (identical(model_type, "repeated_measures")) {
+        limma::lmFit(voom_expression, reparametrized$design, block = donor,
+                     correlation = correlation_fit$consensus.correlation)
+      } else {
+        limma::lmFit(voom_expression, reparametrized$design)
+      }
+      limma::eBayes(refit)
     })
     take <- function(component) {
       values <- vapply(per_contrast, function(single) single[[component]][, 1L], numeric(nrow(voom_expression$E)))

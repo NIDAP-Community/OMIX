@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fix exact per-contrast refits for raw-count analyses that combine numeric
+  covariates with duplicate-correlation donor blocking: retain the donor block
+  and consensus correlation when fitting each contrast. This corrects fitted
+  statistics for that combination; module version 1.1.1, interface 3.
+
 - Added three optional raw-count parameters, so a selected subset can be
   analysed with the normalization of a released whole dataset:
   `normalization_factors` (`--normalization_factors`) applies supplied library
