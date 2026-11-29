@@ -16,6 +16,20 @@ expect_error <- function(code, pattern) {
 }
 out <- tempfile();a <- run(output_dir=out,connect_pairs=TRUE)
 stopifnot(nrow(a$data)==20,all(a$statistics$n_pairs==5),all(a$statistics$n_tests_in_family==2))
+expected_paths <- c(plot_directory='gene_boxplots', statistics='gene_boxplot_statistics.csv',
+ expression_long='gene_boxplot_expression_long.csv', summary='gene_boxplot_run_summary.csv',
+ donor_pairs='gene_boxplot_donor_pairs.csv', donor_selection_audit='gene_boxplot_donor_selection_audit.csv',
+ donor_matching_summary='gene_boxplot_donor_matching_summary.csv')
+stopifnot(identical(a$output_files$output_dir, out))
+for (field in names(expected_paths)) {
+ stopifnot(identical(a$output_files[[field]], file.path(out, expected_paths[[field]])),
+           file.exists(a$output_files[[field]]))
+}
+stopifnot(length(list.files(a$output_files$plot_directory, pattern='\\.png$')) == 2L)
+trace('ggsave', where=asNamespace('ggplot2'), tracer=quote(stop('Unexpected PNG export')), print=FALSE)
+in_memory <- tryCatch(run(), finally=untrace('ggsave', where=asNamespace('ggplot2')))
+stopifnot(identical(in_memory$output_files, list()), length(in_memory$plots)==2L,
+          identical(in_memory$statistics, a$statistics))
 for (g in c('CD8A','STC1')) {
  x <- as.numeric(expression[expression$GeneName==g,paste0('T',1:5)])
  y <- as.numeric(expression[expression$GeneName==g,paste0('N',1:5)])

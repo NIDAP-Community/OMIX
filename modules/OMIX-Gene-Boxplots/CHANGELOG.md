@@ -4,6 +4,8 @@
 
 - Use the same thinner significance bars and more legible p-value labels by
   default for paired, unpaired and precomputed DEG comparisons.
+- Return standard and donor-specific output paths for paired runs, and skip
+  PNG export for in-memory calls with no output directory.
 - Reuse the canonical renderer for matched plots, using paired nominal or
   adjusted values for significance bars. Preserve shared styling controls,
   deterministic line-to-point alignment, and no vertical jitter when

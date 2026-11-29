@@ -230,6 +230,11 @@ Additional matched outputs: `gene_boxplot_donor_pairs.csv`,
 donor/project/tissue identity. Selection/QC exclusions before input preparation
 remain the caller's responsibility.
 
+For direct R calls with an output directory, `output_files` includes the
+standard plot and table paths plus `donor_pairs`, `donor_selection_audit`,
+and `donor_matching_summary`. Without an output directory, the call returns
+plots and statistics in memory and `output_files` is empty; no PNGs are exported.
+
 ```bash
 Rscript scripts/run_gene_boxplots.R \
   --expression_table /path/to/expression.tsv \

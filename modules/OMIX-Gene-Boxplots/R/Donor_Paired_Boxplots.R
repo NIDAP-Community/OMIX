@@ -175,9 +175,11 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
   render_args$y_axis_title <- y_axis_label
   render_args$return_full <- TRUE
   plots <- do.call(gene_boxplot_core, render_args)$plots
-  dir.create(file.path(out,"gene_boxplots"), showWarnings = FALSE)
-  filenames <- paste0(sprintf("%03d", seq_along(genes)), "_", omix_safe_filename(genes), ".png")
-  for (i in seq_along(plots)) ggplot2::ggsave(file.path(out,"gene_boxplots",filenames[i]), plots[[i]], width=image_width, height=image_height, dpi=image_dpi)
+  if (persistent) {
+    dir.create(file.path(out,"gene_boxplots"), showWarnings = FALSE)
+    filenames <- paste0(sprintf("%03d", seq_along(genes)), "_", omix_safe_filename(genes), ".png")
+    for (i in seq_along(plots)) ggplot2::ggsave(file.path(out,"gene_boxplots",filenames[i]), plots[[i]], width=image_width, height=image_height, dpi=image_dpi)
+  }
   utils::write.csv(statistics,file.path(out,"gene_boxplot_statistics.csv"),row.names=FALSE)
   utils::write.csv(long,file.path(out,"gene_boxplot_expression_long.csv"),row.names=FALSE)
   utils::write.csv(data.frame(statistics_mode=statistics_mode, donor_matching="required",
@@ -186,6 +188,16 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
     matched_donors=length(donors),categories=paste(categories,collapse=","),connect_pairs=connect_pairs,
     show_pair_subtitle=show_pair_subtitle, pvalue_type=pvalue_type),
     file.path(out,"gene_boxplot_run_summary.csv"),row.names=FALSE)
+  output_files <- if (persistent) list(
+    output_dir = out,
+    plot_directory = file.path(out, "gene_boxplots"),
+    statistics = file.path(out, "gene_boxplot_statistics.csv"),
+    expression_long = file.path(out, "gene_boxplot_expression_long.csv"),
+    summary = file.path(out, "gene_boxplot_run_summary.csv"),
+    donor_pairs = file.path(out, "gene_boxplot_donor_pairs.csv"),
+    donor_selection_audit = file.path(out, "gene_boxplot_donor_selection_audit.csv"),
+    donor_matching_summary = file.path(out, "gene_boxplot_donor_matching_summary.csv")
+  ) else list()
   invisible(list(data=long,statistics=statistics,plots=plots,categories=categories,
-    output_files=list(output_dir=if(persistent) out else NULL),donor_matching="required"))
+    output_files=output_files,donor_matching="required"))
 }
