@@ -1,7 +1,7 @@
 # OMIX Gene Boxplots workflow wrapper
 #
 # The legacy scientific and visual implementation is retained in
-# Boxplot_with_Stats.R, with an explicit no-test control. This file contains the
+# Boxplot_with_Stats.R. This file contains the
 # platform-neutral boundary used by OMIX scripts and deployment adapters.
 
 .omix_gene_boxplots_file <- tryCatch(sys.frame(1L)$ofile, error = function(e) NULL)
@@ -177,8 +177,6 @@ omix_gene_boxplots <- function(
     deg_gene_column = gene_column,
     pvalue_type = c("nominal", "adjusted"),
     statistical_method = c("auto", "anova", "t-test", "kruskal", "paired-wilcoxon", "paired-t-test"),
-    donor_matching = c("none", "required"),
-    connect_pairs = FALSE,
     p_adjust_method = "BH",
     duplicate_aggregation = c("mean", "sum", "keep"),
     minimum_samples_per_category = 3L,
@@ -190,6 +188,9 @@ omix_gene_boxplots <- function(
     image_width = 5,
     image_height = 5.5,
     image_dpi = 300,
+    donor_matching = c("none", "required"),
+    connect_pairs = FALSE,
+    show_pair_subtitle = FALSE,
     ...) {
   omix_validate_table(expression_table, "expression_table")
   omix_validate_table(sample_metadata, "sample_metadata")
@@ -221,15 +222,18 @@ omix_gene_boxplots <- function(
   donor_matching <- match.arg(donor_matching)
   if (!is.logical(connect_pairs) || length(connect_pairs) != 1L || is.na(connect_pairs))
     stop("connect_pairs must be one Boolean")
+  if (!is.logical(show_pair_subtitle) || length(show_pair_subtitle) != 1L || is.na(show_pair_subtitle))
+    stop("show_pair_subtitle must be one Boolean")
   if (statistical_method == "auto") statistical_method <- if (donor_matching == "required") "paired-wilcoxon" else "anova"
   if (donor_matching == "required") {
-    if (length(extra_arguments)) stop("Extra legacy controls are not supported in donor-matched mode")
     return(omix_donor_paired_boxplots(expression_table, sample_metadata, genes,
       gene_column, sample_column, category_column, categories, statistics_mode,
       statistical_method, p_adjust_method, pvalue_type, minimum_samples_per_category,
       plot_type, title, y_axis_label, colors, connect_pairs, output_dir,
-      image_width, image_height, image_dpi))
+      image_width, image_height, image_dpi, show_pair_subtitle = show_pair_subtitle,
+      renderer_overrides = extra_arguments))
   }
+  if (show_pair_subtitle) stop("Pair subtitle requires donor_matching=required")
   if (connect_pairs || startsWith(statistical_method, "paired-"))
     stop("Paired tests and connecting lines require donor_matching=required")
   expression_table <- omix_aggregate_duplicate_genes(
@@ -283,7 +287,6 @@ omix_gene_boxplots <- function(
   } else {
     if (identical(statistics_mode, "none")) {
       legacy_arguments$add_annotations <- FALSE
-      legacy_arguments$compute_statistics <- FALSE
     }
     legacy_result <- do.call(
       gene_boxplot_with_stats,

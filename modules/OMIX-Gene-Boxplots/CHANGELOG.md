@@ -2,10 +2,14 @@
 
 ## 1.1.0 (development)
 
+- Reuse the canonical renderer for matched plots, using paired nominal or
+  adjusted values for significance bars. Preserve shared styling controls,
+  deterministic line-to-point alignment, and no vertical jitter when
+  connecting donors. Wrap matched titles and optionally show pair/test details.
 - Add explicit TCGA donor-paired selection, paired Wilcoxon/t-test options,
   complete-panel matching audits, and optional donor connecting lines.
-- Preserve independent/precomputed behavior; make statistics_mode=none skip
-  computation instead of merely hiding annotations.
+- Preserve independent/precomputed behavior; matched statistics_mode=none
+  skips the paired test.
 - Preserve metadata as text in the CLI, including tissue code 01 and literal NA.
 - Adjustment for paired tests spans the requested genes for one contrast.
 

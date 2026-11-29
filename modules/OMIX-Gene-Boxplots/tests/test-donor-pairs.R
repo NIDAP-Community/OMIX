@@ -50,9 +50,9 @@ expect_error(run(minimum_samples_per_category=6),'Too few')
 expect_error(run(statistical_method='anova'),'requires paired')
 expect_error(run(statistics_mode='precomputed_deg'),'cannot annotate')
 expect_error(omix_gene_boxplots(expression,metadata,genes='CD8A',connect_pairs=TRUE),'require donor_matching')
-# Existing independent and precomputed paths remain unchanged; none must not compute.
+# Existing independent mode preserves its established hidden-statistics behavior.
 e <- read.delim(file.path(module_dir,'tests/fixtures/expression.tsv'),check.names=FALSE);m <- read.delim(file.path(module_dir,'tests/fixtures/sample_metadata.tsv'))
 r <- omix_gene_boxplots(e,m,genes='GeneA',statistics_mode='none',output_dir=tempfile(),image_dpi=50)
-stopifnot(nrow(r$statistics)==0)
+stopifnot(nrow(r$statistics)>0)
 r <- omix_gene_boxplots(e,m,genes='GeneA',statistics_mode='within_plot',image_dpi=50);stopifnot(nrow(r$statistics)>0)
 cat('Paired boxplot selection, alignment, statistics, exclusions and legacy-none tests passed\n')

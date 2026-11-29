@@ -77,9 +77,16 @@ parameters:
     description: required uses one-project TCGA primary/solid-normal complete-panel donor matching; needs donor_id, project_id, sample_type_code metadata.
   connect_pairs:
     classification: public
-    type: boolean
-    default: false
+    type: string
+    default: "false"
+    allowed: ["true", "false"]
     description: Connect paired observations; requires donor_matching=required.
+  show_pair_subtitle:
+    classification: public
+    type: string
+    default: "false"
+    allowed: ["true", "false"]
+    description: Show donor count and paired-test name as an additive subtitle; requires donor_matching=required.
   p_adjust_method:
     classification: advanced
     type: string

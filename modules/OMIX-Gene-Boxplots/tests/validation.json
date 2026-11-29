@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "module": "OMIX-Gene-Boxplots",
+  "runtime_profile": "r-visualization",
+  "test_commands": [
+    "Rscript modules/OMIX-Gene-Boxplots/tests/test-module-layout.R",
+    "Rscript modules/OMIX-Gene-Boxplots/tests/test-interface-contract.R",
+    "Rscript modules/OMIX-Gene-Boxplots/tests/test-omix-gene-boxplots.R",
+    "Rscript modules/OMIX-Gene-Boxplots/tests/test-donor-pairs.R",
+    "OMIX_PLOT_QA_DIR=/artifacts/visual-qa Rscript modules/OMIX-Gene-Boxplots/tests/test-paired-rendering.R",
+    "Rscript tests/test-monorepo-layout.R"
+  ],
+  "fixture_command": "Rscript modules/OMIX-Gene-Boxplots/scripts/run_gene_boxplots.R --expression_table=/workspace/modules/OMIX-Gene-Boxplots/tests/fixtures/paired-expression.tsv --metadata_table=/workspace/modules/OMIX-Gene-Boxplots/tests/fixtures/paired-metadata.tsv --genes=GeneA,GeneB --categories=Tumor,Normal --statistics_mode=within_plot --donor_matching=required --statistical_method=paired-t-test --pvalue_type=adjusted --connect_pairs=true --show_pair_subtitle=true --image_dpi=60 --output_dir=/artifacts",
+  "fixture_inputs": [
+    "modules/OMIX-Gene-Boxplots/tests/fixtures/paired-expression.tsv",
+    "modules/OMIX-Gene-Boxplots/tests/fixtures/paired-metadata.tsv"
+  ],
+  "expected_artifacts": [
+    "gene_boxplots/001_GeneA.png",
+    "gene_boxplots/002_GeneB.png",
+    "gene_boxplot_statistics.csv",
+    "gene_boxplot_expression_long.csv",
+    "gene_boxplot_run_summary.csv",
+    "gene_boxplot_donor_pairs.csv",
+    "gene_boxplot_donor_selection_audit.csv",
+    "gene_boxplot_donor_matching_summary.csv",
+    "visual-qa/paired-long-title.png",
+    "visual-qa/paired-connected.png",
+    "visual-qa/unpaired-style.png",
+    "visual-qa/paired-significance.png"
+  ],
+  "known_result_evidence": [
+    "tests/test-donor-pairs.R compares paired t and Wilcoxon results, donor selection and exclusion audits to direct references.",
+    "tests/test-paired-rendering.R compares paired and unpaired visual grammar, selected annotations, matching point/line coordinates and title wrapping."
+  ]
+}

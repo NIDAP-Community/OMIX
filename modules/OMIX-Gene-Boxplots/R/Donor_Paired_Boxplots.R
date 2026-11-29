@@ -55,7 +55,8 @@ boxplot_select_donor_pairs <- function(counts, metadata, sample_column, category
 omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
     gene_column, sample_column, category_column, categories, statistics_mode,
     method, p_adjust_method, pvalue_type, minimum_samples, plot_type, title,
-    y_axis_label, colors, connect_pairs, output_dir, image_width, image_height, image_dpi) {
+    y_axis_label, colors, connect_pairs, output_dir, image_width, image_height, image_dpi,
+    show_pair_subtitle = FALSE, renderer_overrides = list()) {
   if (!method %in% c("paired-wilcoxon", "paired-t-test"))
     stop("Donor-matched mode requires paired-wilcoxon or paired-t-test; independent tests are not substituted")
   if (!statistics_mode %in% c("within_plot", "none"))
@@ -126,33 +127,54 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
   statistics$adjustment_family <- "requested_genes_one_paired_contrast"
   statistics$n_tests_in_family <- if (statistics_mode == "none") 0L else length(genes)
   statistics$n_estimable_tests <- sum(is.finite(statistics$p_value))
-  palette <- if (is.null(colors)) c("#D55E00", "#0072B2") else {
-    if (length(colors) != 2L) stop("Matched plots need exactly two named colors")
-    unname(boxplot_get_colorlist()[colors])
+  # Reuse the canonical visual core; paired statistics are supplied only for
+  # annotation and do not trigger an independent statistical test.
+  boxplot_load_packages()
+  common <- intersect(names(formals(gene_boxplot_core)), names(formals(gene_boxplot_with_stats)))
+  render_args <- lapply(formals(gene_boxplot_with_stats)[common], eval,
+                        envir = environment(gene_boxplot_with_stats))
+  allowed_overrides <- setdiff(common, c("categories", "plot_type", "title", "y_axis_title", "return_full"))
+  allowed_overrides <- c(allowed_overrides, "font_scaling", "panel_width_inches")
+  if (length(renderer_overrides) && (is.null(names(renderer_overrides)) ||
+      any(!nzchar(names(renderer_overrides))) || anyDuplicated(names(renderer_overrides)))) {
+    stop("Matched plot controls must be uniquely named")
   }
-  names(palette) <- categories
-  plots <- lapply(seq_along(genes), function(i) {
-    g <- genes[i];sub <- long[long$gene == g, ];st <- statistics[i, ]
-    # Identical deterministic horizontal offsets for both observations of a donor.
-    # Lines therefore meet the plotted points exactly; no vertical jitter.
-    sub$x <- as.integer(sub$category) + seq(-.10, .10, length.out = length(donors))[match(sub$donor_id, donors)]
-    subtitle <- paste0("Donor-matched | ", length(donors), " pairs")
-    if (statistics_mode != "none") {
-      val <- if (pvalue_type == "adjusted") st$p_adj else st$p_value
-      subtitle <- paste0(subtitle, "\n", if (method == "paired-t-test") "Paired t-test" else "Paired Wilcoxon",
-        " | ", if (is.finite(val)) paste0(if (pvalue_type == "adjusted") paste0(p_adjust_method, " adjusted p=") else "p=", format.pval(val, digits=3)) else st$status)
-    }
-    plot <- ggplot2::ggplot(sub, ggplot2::aes(x = as.integer(category), y = value, group = category, fill = category))
-    if (plot_type == "box") plot <- plot + ggplot2::geom_boxplot(width=.5, alpha=.25, outlier.shape=NA) else
-      plot <- plot + ggplot2::geom_violin(width=.65, alpha=.25, trim=FALSE)
-    if (connect_pairs) plot <- plot + ggplot2::geom_line(ggplot2::aes(x=x, group=donor_id), color="grey55", alpha=.25, linewidth=.35)
-    plot + ggplot2::geom_point(ggplot2::aes(x=x, color=category), size=1.6, alpha=.65) +
-      ggplot2::scale_fill_manual(values=palette) + ggplot2::scale_color_manual(values=palette) +
-      ggplot2::scale_x_continuous(breaks=1:2, labels=categories) +
-      ggplot2::labs(title=if (title == "auto") g else title, subtitle=subtitle, x=NULL,
-        y=if (y_axis_label == "auto") "Normalized expression" else y_axis_label) +
-      ggplot2::theme_bw(base_size=12) + ggplot2::theme(legend.position="none", plot.subtitle=ggplot2::element_text(size=10))
-  });names(plots) <- genes
+  unknown <- setdiff(names(renderer_overrides), allowed_overrides)
+  if (length(unknown)) stop("Unsupported matched plot control(s): ", paste(unknown, collapse = ", "))
+  if (!is.null(colors) && "colors_to_use" %in% names(renderer_overrides))
+    stop("Supply only colors or colors_to_use, not both")
+  font_scaling <- if ("font_scaling" %in% names(renderer_overrides)) renderer_overrides$font_scaling else "none"
+  panel_width <- if ("panel_width_inches" %in% names(renderer_overrides)) renderer_overrides$panel_width_inches else 4.5
+  font_scaling <- match.arg(font_scaling, c("none", "match_anova"))
+  renderer_overrides[c("font_scaling", "panel_width_inches")] <- NULL
+  render_args[names(renderer_overrides)] <- renderer_overrides
+  if (!is.null(colors)) render_args$colors_to_use <- colors
+  if (identical(font_scaling, "match_anova")) {
+    sizes <- boxplot_compute_font_sizes(length(categories), panel_width_inches = panel_width)
+    render_args[names(sizes)] <- sizes
+  }
+  plot_statistics <- data.frame(
+    gene = statistics$gene, group1 = statistics$group1, group2 = statistics$group2,
+    p_adj = if (identical(pvalue_type, "adjusted")) statistics$p_adj else statistics$p_value,
+    stringsAsFactors = FALSE
+  )
+  subtitle <- if (isTRUE(show_pair_subtitle)) paste0(
+    "Donor-matched | ", length(donors), " pairs",
+    if (statistics_mode == "none") "" else if (method == "paired-t-test") " | Paired t-test" else " | Paired Wilcoxon"
+  ) else NULL
+  render_args <- c(render_args, list(
+    df_long = long, stats_all = plot_statistics, letters_all = NULL,
+    valid_categories = categories, statistical_method_label = method,
+    genes_requested = genes, connect_donor_pairs = connect_pairs,
+    paired_subtitle = subtitle, title_wrap_width = max(12L, floor(image_width * 4)),
+    draw_on_device = FALSE
+  ))
+  render_args$categories <- categories
+  render_args$plot_type <- omix_plot_type_to_legacy(plot_type)
+  render_args$title <- title
+  render_args$y_axis_title <- y_axis_label
+  render_args$return_full <- TRUE
+  plots <- do.call(gene_boxplot_core, render_args)$plots
   dir.create(file.path(out,"gene_boxplots"), showWarnings = FALSE)
   filenames <- paste0(sprintf("%03d", seq_along(genes)), "_", omix_safe_filename(genes), ".png")
   for (i in seq_along(plots)) ggplot2::ggsave(file.path(out,"gene_boxplots",filenames[i]), plots[[i]], width=image_width, height=image_height, dpi=image_dpi)
@@ -161,7 +183,8 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
   utils::write.csv(data.frame(statistics_mode=statistics_mode, donor_matching="required",
     matching_policy="tcga_primary_solid_normal_complete_panel_v1", statistical_method=if(statistics_mode=="none") "none" else method,
     duplicate_aggregation="error", genes_plotted=length(genes),samples_included=2*length(donors),
-    matched_donors=length(donors),categories=paste(categories,collapse=","),connect_pairs=connect_pairs),
+    matched_donors=length(donors),categories=paste(categories,collapse=","),connect_pairs=connect_pairs,
+    show_pair_subtitle=show_pair_subtitle, pvalue_type=pvalue_type),
     file.path(out,"gene_boxplot_run_summary.csv"),row.names=FALSE)
   invisible(list(data=long,statistics=statistics,plots=plots,categories=categories,
     output_files=list(output_dir=if(persistent) out else NULL),donor_matching="required"))

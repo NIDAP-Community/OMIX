@@ -47,6 +47,7 @@ option_list <- list(
   make_option("--statistical_method", type = "character", default = "auto", help = "auto, anova, t-test, kruskal, paired-wilcoxon, paired-t-test [default: %default]"),
   make_option("--donor_matching", type = "character", default = "none", help = "none or required"),
   make_option("--connect_pairs", type = "character", default = "false", help = "true or false; requires matching"),
+  make_option("--show_pair_subtitle", type = "character", default = "false", help = "true or false; show matched donor count and test"),
   make_option("--p_adjust_method", type = "character", default = "BH"),
   make_option("--duplicate_aggregation", type = "character", default = "mean", help = "mean, sum, or keep duplicate gene rows [default: %default]"),
   make_option("--minimum_samples_per_category", type = "integer", default = 3L),
@@ -89,6 +90,7 @@ if (identical(opt$statistics_mode, "precomputed_deg") && is.null(deg_table)) {
 }
 
 if (!tolower(opt$connect_pairs) %in% c("true", "false")) stop("connect_pairs must be true or false")
+if (!tolower(opt$show_pair_subtitle) %in% c("true", "false")) stop("show_pair_subtitle must be true or false")
 result <- omix_gene_boxplots(
   expression_table = expression_table,
   sample_metadata = metadata_table,
@@ -104,6 +106,7 @@ result <- omix_gene_boxplots(
   statistical_method = opt$statistical_method,
   donor_matching = opt$donor_matching,
   connect_pairs = tolower(opt$connect_pairs) == "true",
+  show_pair_subtitle = tolower(opt$show_pair_subtitle) == "true",
   p_adjust_method = opt$p_adjust_method,
   duplicate_aggregation = opt$duplicate_aggregation,
   minimum_samples_per_category = opt$minimum_samples_per_category,

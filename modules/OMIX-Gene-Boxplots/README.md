@@ -139,7 +139,7 @@ The machine-readable schema classifies every portable CLI control for
 deterministic deployment comparison:
 
 - Three **public inputs** identify the expression, metadata, and optional DEG
-  tables. Fourteen **public parameters** cover gene and group selection,
+  tables. **Public parameters** cover gene and group selection, matching,
   statistics source, display settings, and output location.
 - Five **advanced parameters** cover within-plot p-value adjustment, duplicate
   aggregation, and exported image dimensions. Advanced controls remain
@@ -203,10 +203,21 @@ family size. Raw p-values remain the default display; choose
 mean/median donor differences, group1 minus group2; they are not raw-count fold
 changes. Precomputed DEG annotations are not accepted in this matched mode.
 
+Matched plots use the same theme, palette, boxes, legend and significance-bar
+rules as independent plots. Bars use the selected paired nominal or adjusted
+p-value; non-significant and non-estimable results have no bar under the
+canonical threshold. Long titles wrap within the output width.
+`show_pair_subtitle=true` adds the number of matched donors and paired test
+name beneath the title; it is off by default.
+
 `connect_pairs=true` joins each donor's two observations. Points use matching
 horizontal offsets so lines meet their endpoints, with no vertical jitter.
-The plot retains all selected observations. `statistics_mode=none` now truly
-skips statistical testing, including in the existing independent workflow.
+Without connecting lines, matched plots use the same jitter defaults as
+independent plots.
+The plot retains all selected observations. For matched plots,
+`statistics_mode=none` skips statistical testing. The existing independent
+workflow retains its historical behavior: it hides annotations but still
+computes and returns within-plot statistics.
 
 Additional matched outputs: `gene_boxplot_donor_pairs.csv`,
 `gene_boxplot_donor_selection_audit.csv`, and
