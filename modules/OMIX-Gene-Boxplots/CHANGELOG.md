@@ -2,8 +2,8 @@
 
 ## 1.1.0 (development)
 
-- Use thinner significance bars and more legible p-value labels by default
-  for paired and unpaired within-plot comparisons.
+- Use the same thinner significance bars and more legible p-value labels by
+  default for paired, unpaired and precomputed DEG comparisons.
 - Reuse the canonical renderer for matched plots, using paired nominal or
   adjusted values for significance bars. Preserve shared styling controls,
   deterministic line-to-point alignment, and no vertical jitter when

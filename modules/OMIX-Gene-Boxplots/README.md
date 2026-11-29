@@ -133,10 +133,10 @@ Comparison bars and italic p-value labels are black. Leave `colors` empty to
 retain these defaults, or supply comma-separated original color names in group
 order.
 
-Within-plot comparisons use a thin significance bar and an italic p-value
-label sized to remain subordinate to the title. The direct R interface also
-supports `annotation_line_width` and `annotation_text_size` overrides;
-precomputed DEG plots use their existing automatic font scaling by default.
+Within-plot and precomputed DEG comparisons use the same thin significance
+bar and italic p-value label defaults. The direct R interface also supports
+`annotation_line_width` and `annotation_text_size` overrides when automatic
+font scaling is disabled.
 
 ## Parameter contract
 

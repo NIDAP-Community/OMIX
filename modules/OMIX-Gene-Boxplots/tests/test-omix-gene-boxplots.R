@@ -64,6 +64,14 @@ legacy_layers <- ggplot2::ggplot_build(legacy$plots[["GeneA"]])$data
 set.seed(1001)
 wrapped_layers <- ggplot2::ggplot_build(wrapped_sum$plots[["GeneA"]])$data
 stopifnot(isTRUE(all.equal(wrapped_layers, legacy_layers, check.attributes = FALSE)))
+precomputed_plot <- wrapped_sum$plots[["GeneA"]]
+precomputed_geoms <- vapply(precomputed_plot$layers, function(x) class(x$geom)[1L], character(1))
+bar <- wrapped_layers[[which(precomputed_geoms == "GeomSegment")]]
+label <- wrapped_layers[[which(precomputed_geoms == "GeomText")]]
+stopifnot(nrow(bar) == 1L, nrow(label) == 1L,
+          isTRUE(all.equal(bar$linewidth, 0.6)),
+          isTRUE(all.equal(label$size, 3.5)),
+          identical(label$label, "p = 0.001"))
 # Explicit sum retains the original duplicate-row behavior.
 stopifnot(identical(sort(round(wrapped_sum$data$value, 1)), c(3, 3.3, 3.3, 7, 7.2, 7.4)))
 stopifnot(file.exists(file.path(out_dir, "gene_boxplots", "GeneA.png")))

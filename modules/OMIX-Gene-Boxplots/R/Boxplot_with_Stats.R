@@ -221,7 +221,7 @@ boxplot_compute_font_sizes <- function(
     y_axis_title_size = axis_title_size,
     title_size = title_size,
     legend_text_size = axis_text_size,
-    annotation_text_size = max(5, axis_text_size - 1),
+    annotation_text_size = 7,
     annotation_line_width = 0.6
   )
 }
