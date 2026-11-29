@@ -80,7 +80,8 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
   if (!all(samples %in% names(expression_table))) stop("Metadata sample missing from expression matrix")
   if (!all(vapply(expression_table[samples], is.numeric, logical(1)))) stop("Expression must be numeric")
   if (anyDuplicated(names(expression_table))) stop("Duplicate expression column names")
-  counts <- as.matrix(expression_table[, samples, drop = FALSE]);rownames(counts) <- ids
+  counts <- as.matrix(expression_table[match(genes, ids), samples, drop = FALSE])
+  rownames(counts) <- genes
   persistent <- !is.null(output_dir) && nzchar(output_dir)
   out <- if (persistent) output_dir else tempfile("paired-boxplots-")
   dir.create(out, recursive = TRUE, showWarnings = FALSE)

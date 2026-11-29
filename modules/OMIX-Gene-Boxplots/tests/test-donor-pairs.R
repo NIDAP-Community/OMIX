@@ -30,6 +30,18 @@ trace('ggsave', where=asNamespace('ggplot2'), tracer=quote(stop('Unexpected PNG 
 in_memory <- tryCatch(run(), finally=untrace('ggsave', where=asNamespace('ggplot2')))
 stopifnot(identical(in_memory$output_files, list()), length(in_memory$plots)==2L,
           identical(in_memory$statistics, a$statistics))
+# Unrequested rows do not affect complete-panel matching, results, or row order.
+extra <- expression[1, , drop=FALSE]
+extra$GeneName <- 'unrequested'
+extra$T1 <- NA_real_
+expanded <- rbind(extra, expression[2:1, , drop=FALSE])
+expanded_out <- tempfile(); expanded_result <- run(e=expanded, output_dir=expanded_out, connect_pairs=TRUE)
+stopifnot(identical(expanded_result$statistics, a$statistics),
+          identical(expanded_result$data, a$data),
+          identical(read.csv(file.path(expanded_out, 'gene_boxplot_donor_pairs.csv')),
+                    read.csv(file.path(out, 'gene_boxplot_donor_pairs.csv'))),
+          identical(read.csv(file.path(expanded_out, 'gene_boxplot_donor_selection_audit.csv')),
+                    read.csv(file.path(out, 'gene_boxplot_donor_selection_audit.csv'))))
 for (g in c('CD8A','STC1')) {
  x <- as.numeric(expression[expression$GeneName==g,paste0('T',1:5)])
  y <- as.numeric(expression[expression$GeneName==g,paste0('N',1:5)])
@@ -60,6 +72,7 @@ bad <- metadata;bad$donor_id[2] <- bad$donor_id[1];expect_error(run(m=bad),'Mult
 expect_error(run(e=expression[1,,drop=FALSE]),'genes missing')
 expect_error(run(m=rbind(metadata,metadata[1,])),'Duplicate sample')
 expect_error(run(e=rbind(expression,expression[1,])),'unique gene')
+expect_error(run(e=rbind(expanded,extra)),'unique gene')
 expect_error(run(minimum_samples_per_category=6),'Too few')
 expect_error(run(statistical_method='anova'),'requires paired')
 expect_error(run(statistics_mode='precomputed_deg'),'cannot annotate')

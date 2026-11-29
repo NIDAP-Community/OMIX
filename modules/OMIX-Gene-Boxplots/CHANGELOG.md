@@ -6,6 +6,8 @@
   default for paired, unpaired and precomputed DEG comparisons.
 - Return standard and donor-specific output paths for paired runs, and skip
   PNG export for in-memory calls with no output directory.
+- Limit the paired expression matrix allocation to requested genes after
+  validating gene identities across the full input table.
 - Reuse the canonical renderer for matched plots, using paired nominal or
   adjusted values for significance bars. Preserve shared styling controls,
   deterministic line-to-point alignment, and no vertical jitter when
