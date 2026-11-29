@@ -219,6 +219,68 @@ Normalization does not replace modelling known technical batch variables. The
 diagnostic plots above are written by default; disable them with
 `--write_normalization_diagnostics false`.
 
+### Whole-matrix normalization
+
+By default, genes are filtered and normalization factors computed on the
+samples of the comparison only. To normalize the whole supplied matrix first,
+then select the comparison samples, use `--normalization_scope supplied_matrix`
+and declare whether the counts still need a low-count filter:
+
+```bash
+# Unfiltered counts: keep genes with CPM > 0.5 in at least 10 samples
+Rscript scripts/run_deg_analysis.R --counts counts.tsv --metadata metadata.tsv \
+  --gene_names_column Gene --sample_names_column Sample \
+  --contrast_variable_columns Group --contrasts Tumor-Normal \
+  --normalization_scope supplied_matrix --low_count_filter cpm \
+  --whole_matrix_cpm_threshold 0.5 --whole_matrix_min_samples 10 --output_dir results
+
+# Counts already filtered upstream: keep every gene
+  ... --normalization_scope supplied_matrix --low_count_filter none ...
+```
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `--low_count_filter` | `cpm` filters the whole matrix; `none` keeps every gene | `cpm` |
+| `--whole_matrix_cpm_threshold` | Keep a gene if its CPM is above this value… | `0.1` |
+| `--whole_matrix_min_samples` | …in at least this many samples of the whole matrix | `3` |
+
+Every non-gene column of the count table is treated as a sample. The filter and
+factors are therefore the same for every comparison drawn from that table.
+Filter-on-comparison (`--filter_low_expression`) must stay off in this mode,
+the normalization profile must be a library-size profile (`TMM`, `TMMwsp`,
+`RLE`, `Upper Quartile`), and duplicate gene IDs must be summed
+(`--summarization_method sum`, the raw-count default). Applying the same CPM rule again to counts already
+filtered by it removes nothing and gives the same result.
+
+### Released whole-dataset normalization
+
+When the counts come from a release whose normalization was computed once on
+the whole dataset (for example an IODC raw-count release), supply its factors
+so a subset keeps that normalization rather than being renormalized:
+
+```bash
+Rscript scripts/run_deg_analysis.R --counts counts.tsv --metadata metadata.tsv \
+  --normalization_factors tmm_normalization_factors.tsv \
+  --gene_names_column Gene --sample_names_column Sample \
+  --contrast_variable_columns Group --contrasts Tumor-Normal \
+  --donor_variable_column Donor --paired_design blocked \
+  --covariate_columns TIN --numeric_covariate_columns TIN --output_dir results
+```
+
+- The factor table needs the sample identifier (`--sample_names_column` or
+  `sample_name`), `library_size` and `norm_factor` (or `tmm_factor`). Every
+  selected sample must be present and its library size must equal its count
+  column sum, so supply the released count matrix unchanged.
+- `calcNormFactors()` is not called and filtering must stay off (the release
+  already fixed the gene set); the profile must be `TMM` and duplicate gene IDs
+  must be summed (`--summarization_method sum`). voom precision
+  weights are still estimated for the selected samples and design.
+- `--paired_design blocked` adds the donor as a fixed effect: each sample is
+  compared within its donor. A donor-level covariate (constant within each
+  donor) is then confounded with the donor term and is rejected.
+- `--numeric_covariate_columns` models listed `--covariate_columns` as
+  centred, scaled numbers (for example RNA integrity) instead of factors.
+
 ## Optional object integrations
 
 ### MOSuite MOO

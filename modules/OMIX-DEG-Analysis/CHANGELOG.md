@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- Added three optional raw-count parameters, so a selected subset can be
+  analysed with the normalization of a released whole dataset:
+  `normalization_factors` (`--normalization_factors`) applies supplied library
+  sizes and TMM factors instead of `calcNormFactors()` on the selected samples;
+  each library size must equal its count column sum, the profile must be `TMM`,
+  and low-expression filtering stays off. `paired_design = "blocked"`
+  (`--paired_design blocked`) models `donor_variable_column` as a fixed effect
+  (classical paired design) instead of `duplicateCorrelation`.
+  `numeric_covariate_columns` (`--numeric_covariate_columns`) models listed
+  covariates as centred, scaled numbers. With a blocked donor or a numeric
+  covariate each contrast is refit as a model coefficient, because
+  `contrasts.fit()` standard errors are approximate for those non-orthogonal
+  voom designs. The run summary records the factor source, paired design,
+  numeric covariates and contrast estimation. Defaults and results without
+  these options are unchanged (verified byte-identical to 1.0.0 on fixtures).
+  `normalization_scope = "supplied_matrix"` (`--normalization_scope`) filters
+  low-count genes and computes normalization factors on every sample column of
+  the count table, then selects the compared samples, so results do not depend
+  on which samples a comparison uses. The caller declares the matrix state with
+  `low_count_filter` (`--low_count_filter`): `cpm` (default) applies CPM >
+  `whole_matrix_cpm_threshold` in at least `whole_matrix_min_samples` samples
+  (defaults 0.1 and 3) for unfiltered counts; `none` keeps every gene for counts
+  filtered upstream. Low-expression filtering on the compared samples must stay
+  off in this mode. Both new normalization modes require
+  `summarization_method = "sum"`, because library sizes and released factors are
+  defined on summed counts. The run summary records the scope, filter and gene counts.
+  Backward-compatible minor version 1.1.0; interface version 3 unchanged.
+
 - Breaking default update: `--contrasts` is now blank by default rather than
   `B-A`. DEG infers a deterministic comparison only when the selected model
   data contain exactly two groups with at least two biological samples each;

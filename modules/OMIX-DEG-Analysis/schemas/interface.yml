@@ -131,6 +131,52 @@ parameters:
     default: auto
     allowed: [auto, sum, mean, max]
     description: auto resolves to sum for raw_counts and mean for continuous-expression modes.
+  normalization_factors:
+    cli: --normalization_factors
+    classification: advanced
+    type: path
+    default: ""
+    formats: [csv, tsv, txt, rds]
+    description: Optional released library sizes and TMM factors (sample_names_column or sample_name, library_size, norm_factor or tmm_factor). raw_counts only. Factors are applied as supplied instead of calcNormFactors on the selected samples; each library_size must equal the count column sum; filter_low_expression must be false; summarization_method must be sum.
+  normalization_scope:
+    cli: --normalization_scope
+    classification: advanced
+    type: string
+    default: selected_samples
+    allowed: [selected_samples, supplied_matrix]
+    description: raw_counts only. supplied_matrix filters low-count genes and computes normalization factors on every sample column of the count table, then selects the compared samples, so results do not depend on which samples a comparison uses. Requires filter_low_expression false, summarization_method sum and a library-size profile (TMM, TMMwsp, RLE, Upper Quartile); cannot be combined with normalization_factors.
+  low_count_filter:
+    cli: --low_count_filter
+    classification: advanced
+    type: string
+    default: cpm
+    allowed: [cpm, none]
+    description: supplied_matrix only, declared by the caller. cpm filters unfiltered counts with the CPM rule; none keeps every gene because the counts were already filtered upstream (for example an IODC raw-count release).
+  whole_matrix_cpm_threshold:
+    cli: --whole_matrix_cpm_threshold
+    classification: advanced
+    type: number
+    default: 0.1
+    description: supplied_matrix gene filter, CPM strictly above this value.
+  whole_matrix_min_samples:
+    cli: --whole_matrix_min_samples
+    classification: advanced
+    type: integer
+    default: 3
+    description: supplied_matrix gene filter, in at least this many samples of the whole matrix (positive). Use low_count_filter none to keep every gene.
+  paired_design:
+    cli: --paired_design
+    classification: advanced
+    type: string
+    default: duplicate_correlation
+    allowed: [duplicate_correlation, blocked]
+    description: How donor_variable_column is modelled. blocked adds the donor as a fixed effect (classical paired design); raw_counts only.
+  numeric_covariate_columns:
+    cli: --numeric_covariate_columns
+    classification: advanced
+    type: string
+    default: ""
+    description: Comma-separated covariate_columns to model as numeric (centred and scaled) instead of factors; raw_counts only.
   write_normalization_diagnostics:
     cli: --write_normalization_diagnostics
     classification: advanced
