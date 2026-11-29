@@ -60,6 +60,20 @@ stopifnot(
 
 nominal <- make_plot(statistical_method = "paired-t-test", pvalue_type = "nominal")
 adjusted <- make_plot(statistical_method = "paired-t-test", pvalue_type = "adjusted")
+unpaired_expression <- expression
+for (sample in paste0("N", 1:5)) unpaired_expression[[sample]][1] <- unpaired_expression[[sample]][1] - 20
+unpaired_significant <- omix_gene_boxplots(unpaired_expression, metadata,
+  genes = names(differences), categories = c("Tumor", "Normal"),
+  statistics_mode = "within_plot", donor_matching = "none", statistical_method = "t-test", image_dpi = 50)
+for (result in list(nominal, unpaired_significant)) {
+  annotation_plot <- result$plots$GeneA
+  annotation_data <- ggplot2::ggplot_build(annotation_plot)$data
+  bar <- annotation_data[[geom_index(annotation_plot, "GeomSegment")]]
+  label <- annotation_data[[geom_index(annotation_plot, "GeomText")]]
+  stopifnot(nrow(bar) == 1L, nrow(label) == 1L,
+            isTRUE(all.equal(bar$linewidth, 0.6)),
+            isTRUE(all.equal(label$size, 3.5)))
+}
 stopifnot(!identical(plot_labels(nominal$plots$GeneA), plot_labels(adjusted$plots$GeneA)))
 stopifnot(nominal$statistics$p_value[nominal$statistics$gene == "GeneTiny"] < 2e-16,
           identical(plot_labels(nominal$plots$GeneTiny), "p < 0.001"),
