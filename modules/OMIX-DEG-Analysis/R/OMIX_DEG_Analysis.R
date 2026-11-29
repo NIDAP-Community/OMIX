@@ -65,8 +65,8 @@
 #'   `norm_factor` (`tmm_factor` is accepted as an alias).
 #'   When supplied, every selected sample must be present, its library size
 #'   must equal its count column sum, edgeR `calcNormFactors()` is not called,
-#'   and low-expression filtering is not allowed: the selected samples keep the
-#'   normalization of the whole release. Default: `NULL` (factors are computed
+#'   low-expression filtering is not allowed, and `summarization_method` must be
+#'   `"sum"`: the selected samples keep the normalization of the whole release. Default: `NULL` (factors are computed
 #'   from the selected samples, as before).
 #' @param normalization_scope Which samples define the library-size
 #'   normalization when `normalization_factors` is not supplied:
@@ -74,7 +74,8 @@
 #'   the comparison, as before) or `"supplied_matrix"` (first filter low-count
 #'   genes and compute normalization factors on every sample column of
 #'   `Dataset`, then select the comparison samples). The latter makes results
-#'   independent of which samples a comparison uses.
+#'   independent of which samples a comparison uses. Requires
+#'   `summarization_method = "sum"`.
 #' @param low_count_filter Low-count gene filter for
 #'   `normalization_scope = "supplied_matrix"`, declared by the caller rather
 #'   than inferred: `"cpm"` (default) keeps genes with CPM strictly above
@@ -200,6 +201,16 @@
   }
   if (whole_matrix && supplied_factors) {
     stop("Use either normalization_factors or normalization_scope = 'supplied_matrix', not both.")
+  }
+  # Library sizes and released factors are defined on summed counts. With mean
+  # or max summarization the column totals change, so supplied factors could not
+  # be validated and whole-matrix library sizes would not be count totals.
+  if ((supplied_factors || whole_matrix) && !identical(summarization_method, "sum")) {
+    stop(
+      if (supplied_factors) "normalization_factors" else "normalization_scope = 'supplied_matrix'",
+      " requires summarization_method = 'sum', because library sizes and released ",
+      "normalization factors are defined on summed counts."
+    )
   }
   if (whole_matrix && isTRUE(filter_low_expression)) {
     stop(

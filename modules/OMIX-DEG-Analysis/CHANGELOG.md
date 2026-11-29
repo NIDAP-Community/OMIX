@@ -25,7 +25,9 @@
   `whole_matrix_cpm_threshold` in at least `whole_matrix_min_samples` samples
   (defaults 0.1 and 3) for unfiltered counts; `none` keeps every gene for counts
   filtered upstream. Low-expression filtering on the compared samples must stay
-  off in this mode. The run summary records the scope, filter and gene counts.
+  off in this mode. Both new normalization modes require
+  `summarization_method = "sum"`, because library sizes and released factors are
+  defined on summed counts. The run summary records the scope, filter and gene counts.
   Backward-compatible minor version 1.1.0; interface version 3 unchanged.
 
 - Breaking default update: `--contrasts` is now blank by default rather than

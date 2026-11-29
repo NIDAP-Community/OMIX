@@ -247,8 +247,9 @@ Rscript scripts/run_deg_analysis.R --counts counts.tsv --metadata metadata.tsv \
 Every non-gene column of the count table is treated as a sample. The filter and
 factors are therefore the same for every comparison drawn from that table.
 Filter-on-comparison (`--filter_low_expression`) must stay off in this mode,
-and the normalization profile must be a library-size profile (`TMM`, `TMMwsp`,
-`RLE`, `Upper Quartile`). Applying the same CPM rule again to counts already
+the normalization profile must be a library-size profile (`TMM`, `TMMwsp`,
+`RLE`, `Upper Quartile`), and duplicate gene IDs must be summed
+(`--summarization_method sum`, the raw-count default). Applying the same CPM rule again to counts already
 filtered by it removes nothing and gives the same result.
 
 ### Released whole-dataset normalization
@@ -271,7 +272,8 @@ Rscript scripts/run_deg_analysis.R --counts counts.tsv --metadata metadata.tsv \
   selected sample must be present and its library size must equal its count
   column sum, so supply the released count matrix unchanged.
 - `calcNormFactors()` is not called and filtering must stay off (the release
-  already fixed the gene set); the profile must be `TMM`. voom precision
+  already fixed the gene set); the profile must be `TMM` and duplicate gene IDs
+  must be summed (`--summarization_method sum`). voom precision
   weights are still estimated for the selected samples and design.
 - `--paired_design blocked` adds the donor as a fixed effect: each sample is
   compared within its donor. A donor-level covariate (constant within each

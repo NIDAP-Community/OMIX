@@ -708,5 +708,45 @@ paired_whole <- run_release(normalization_scope = "supplied_matrix", donor_varia
 stopifnot(identical(attr(paired_whole, "omix_deg_run")$model_type, "paired_blocked"),
           isTRUE(all.equal(paired_whole[["B-A_tstat"]], blocked[["B-A_tstat"]], tolerance = 1e-12)))
 
+# --- Duplicate gene IDs -----------------------------------------------------------
+# Both new modes require summed counts: sum works and matches pre-summed input;
+# mean and max are rejected with a message naming the setting.
+duplicate_genes <- rownames(release_counts)
+duplicate_genes[c(2L, 50L, 120L)] <- "DUP"
+duplicate_dataset <- data.frame(Gene = duplicate_genes, release_counts, check.names = FALSE)
+summed_counts <- rowsum(release_counts, duplicate_genes, reorder = FALSE)
+summed_dataset <- data.frame(Gene = rownames(summed_counts), summed_counts, check.names = FALSE)
+summed_dge <- edgeR::calcNormFactors(edgeR::DGEList(summed_counts), method = "TMM")
+summed_factors <- data.frame(Sample = colnames(summed_counts), library_size = summed_dge$samples$lib.size,
+                             tmm_factor = summed_dge$samples$norm.factors)
+run_duplicates <- function(dataset, ...) {
+  omix_deg_analysis(
+    Dataset = dataset, Metadata_Table = release_metadata, sample_names_column = "Sample",
+    samples_to_include = subset_samples, gene_names_column = "Gene",
+    contrast_variable_columns = "Condition", contrasts = "B-A",
+    return_batch_corrected_values = FALSE, ...
+  )
+}
+by_gene <- function(result) result[order(result$GeneName), "B-A_tstat"]
+stopifnot(
+  isTRUE(all.equal(by_gene(run_duplicates(duplicate_dataset, normalization_scope = "supplied_matrix")),
+                   by_gene(run_duplicates(summed_dataset, normalization_scope = "supplied_matrix")),
+                   tolerance = 1e-12)),
+  isTRUE(all.equal(by_gene(run_duplicates(duplicate_dataset, normalization_factors = summed_factors)),
+                   by_gene(run_duplicates(summed_dataset, normalization_factors = summed_factors)),
+                   tolerance = 1e-12))
+)
+for (method in c("mean", "max")) {
+  expect_error_text(run_duplicates(duplicate_dataset, normalization_factors = summed_factors,
+                                   summarization_method = method),
+                    "normalization_factors requires summarization_method = 'sum'")
+  expect_error_text(run_duplicates(duplicate_dataset, normalization_scope = "supplied_matrix",
+                                   summarization_method = method),
+                    "normalization_scope = 'supplied_matrix' requires summarization_method = 'sum'")
+}
+# The established selected-samples path still accepts mean and max.
+stopifnot(nrow(run_duplicates(duplicate_dataset, filter_low_expression = FALSE, summarization_method = "mean")) ==
+            nrow(summed_counts))
+
 message("OMIX DEG released-normalization, whole-matrix, blocked-pairing, and numeric-covariate tests passed")
 message("OMIX DEG raw-count, Harmony-mean, and SCTransform-mean model tests passed")
