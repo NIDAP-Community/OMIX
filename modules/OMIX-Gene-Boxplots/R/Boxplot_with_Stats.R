@@ -221,7 +221,7 @@ boxplot_compute_font_sizes <- function(
     y_axis_title_size = axis_title_size,
     title_size = title_size,
     legend_text_size = axis_text_size,
-    annotation_text_size = max(5, axis_text_size - 1),
+    annotation_text_size = 7,
     annotation_line_width = 0.6
   )
 }
@@ -255,6 +255,8 @@ utils::globalVariables(c(
   "p_value",
   "group1",
   "group2",
+  "donor_id",
+  "pair_plot_x",
   "sample",
   "gene"
 ))
@@ -740,7 +742,11 @@ gene_boxplot_core <- function(
   statistical_method_label,
   significance_threshold = 0.10,
   return_full = FALSE,
-  genes_requested = NULL
+  genes_requested = NULL,
+  connect_donor_pairs = FALSE,
+  paired_subtitle = NULL,
+  title_wrap_width = NULL,
+  draw_on_device = TRUE
 ) {
   if (is.null(stats_all)) {
     stats_all <- tibble::tibble()
@@ -832,7 +838,21 @@ gene_boxplot_core <- function(
         )
     }
 
-    if (draw_jitterplot) {
+    if (isTRUE(connect_donor_pairs)) {
+      donors <- sort(unique(as.character(sub$donor_id)))
+      offsets <- seq(-jitter_width, jitter_width, length.out = length(donors))
+      sub$pair_plot_x <- as.integer(sub$category) + offsets[match(sub$donor_id, donors)]
+      gp <- gp +
+        ggplot2::geom_line(
+          data = sub,
+          ggplot2::aes(x = .data$pair_plot_x, group = .data$donor_id),
+          color = "grey55", alpha = 0.4, linewidth = 0.35
+        ) +
+        ggplot2::geom_point(
+          data = sub, ggplot2::aes(x = .data$pair_plot_x),
+          size = dot_size, show.legend = c(shape = FALSE, color = TRUE)
+        )
+    } else if (draw_jitterplot) {
       gp <- gp +
         ggplot2::geom_jitter(
           position = ggplot2::position_jitter(
@@ -974,6 +994,17 @@ gene_boxplot_core <- function(
       }
     }
 
+    plot_title <- if (identical(title, "auto")) g else title
+    if (!is.null(title_wrap_width)) {
+      plot_title <- stringr::str_wrap(plot_title, width = title_wrap_width, whitespace_only = FALSE)
+      lines <- strsplit(plot_title, "\n", fixed = TRUE)[[1L]]
+      lines <- unlist(lapply(lines, function(line) {
+        if (nchar(line) <= title_wrap_width) return(line)
+        starts <- seq.int(1L, nchar(line), by = title_wrap_width)
+        substring(line, starts, pmin(starts + title_wrap_width - 1L, nchar(line)))
+      }), use.names = FALSE)
+      plot_title <- paste(lines, collapse = "\n")
+    }
     gp <- gp +
       ggplot2::scale_color_manual(
         values = colors,
@@ -995,7 +1026,8 @@ gene_boxplot_core <- function(
         }
       } +
       ggplot2::labs(
-        title = ifelse(identical(title, "auto"), g, title),
+        title = plot_title,
+        subtitle = paired_subtitle,
         x = ifelse(identical(x_axis_title, "auto"), "", x_axis_title),
         y = ifelse(identical(y_axis_title, "auto"), g, y_axis_title)
       ) +
@@ -1093,7 +1125,7 @@ gene_boxplot_core <- function(
       }
     }
 
-    print(gp)
+    if (isTRUE(draw_on_device)) print(gp)
     gp
   })
 
@@ -1289,8 +1321,8 @@ gene_boxplot_with_stats <- function(
   beeswarm_spread = 3,
   beeswarm_method = "density",
   add_annotations = TRUE,
-  annotation_line_width = 1.5,
-  annotation_text_size = 5,
+  annotation_line_width = 0.6,
+  annotation_text_size = 7,
   use_significance_letters = TRUE,
   maximum_pairwise_annotations = 3,
   p_adjust_method = c(
@@ -1762,8 +1794,8 @@ gene_boxplot_with_deg_results <- function(
   beeswarm_spread = 3,
   beeswarm_method = "density",
   add_annotations = TRUE,
-  annotation_line_width = 1.5,
-  annotation_text_size = 5,
+  annotation_line_width = 0.6,
+  annotation_text_size = 7,
   use_significance_letters = TRUE,
   maximum_pairwise_annotations = 3,
   ylim_cap = NULL,

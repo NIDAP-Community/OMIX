@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.0 (development)
+
+- Use the same thinner significance bars and more legible p-value labels by
+  default for paired, unpaired and precomputed DEG comparisons.
+- Return standard and donor-specific output paths for paired runs, and skip
+  PNG export for in-memory calls with no output directory.
+- Limit the paired expression matrix allocation to requested genes after
+  validating gene identities across the full input table.
+- Reuse the canonical renderer for matched plots, using paired nominal or
+  adjusted values for significance bars. Preserve shared styling controls,
+  deterministic line-to-point alignment, and no vertical jitter when
+  connecting donors. Wrap matched titles and optionally show pair/test details.
+- Add explicit TCGA donor-paired selection, paired Wilcoxon/t-test options,
+  complete-panel matching audits, and optional donor connecting lines.
+- Preserve independent/precomputed behavior; matched statistics_mode=none
+  skips the paired test.
+- Preserve metadata as text in the CLI, including tissue code 01 and literal NA.
+- Adjustment for paired tests spans the requested genes for one contrast.
+
+
 ## Unreleased
 
 - Complete the existing interface-1 schema with every portable CLI input and

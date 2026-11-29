@@ -1,7 +1,7 @@
 # OMIX Gene Boxplots workflow wrapper
 #
-# The scientific and visual implementation is preserved verbatim in
-# Boxplot_with_Stats.R. This file intentionally contains only the small
+# The legacy scientific and visual implementation is retained in
+# Boxplot_with_Stats.R. This file contains the
 # platform-neutral boundary used by OMIX scripts and deployment adapters.
 
 .omix_gene_boxplots_file <- tryCatch(sys.frame(1L)$ofile, error = function(e) NULL)
@@ -10,6 +10,7 @@ if (is.null(.omix_gene_boxplots_file) || !nzchar(.omix_gene_boxplots_file)) {
 }
 .omix_gene_boxplots_dir <- dirname(normalizePath(.omix_gene_boxplots_file, mustWork = TRUE))
 source(file.path(.omix_gene_boxplots_dir, "Boxplot_with_Stats.R"))
+source(file.path(.omix_gene_boxplots_dir, "Donor_Paired_Boxplots.R"))
 rm(.omix_gene_boxplots_file, .omix_gene_boxplots_dir)
 
 omix_parse_csv_values <- function(value) {
@@ -158,9 +159,10 @@ omix_output_files <- function(
 #' `gene_boxplot_with_deg_results()` remain available unchanged after sourcing
 #' this file. This wrapper only maps portable inputs and standardized outputs.
 #'
-#' The canonical wrapper intentionally defaults to nominal precomputed p-values
-#' and mean aggregation for duplicate gene identifiers in normalized log-space
-#' expression. Select `duplicate_aggregation = "sum"` to reproduce the legacy
+#' The canonical wrapper defaults to precomputed DEG annotations and mean
+#' aggregation of duplicate normalized gene rows. Matched mode rejects duplicates. Supply a compatible DEG table and set
+#' `statistics_mode = "precomputed_deg"` to use model-consistent DEG results.
+#' Select `duplicate_aggregation = "sum"` to reproduce the legacy
 #' duplicate-row behavior.
 omix_gene_boxplots <- function(
     expression_table,
@@ -174,7 +176,7 @@ omix_gene_boxplots <- function(
     deg_results = NULL,
     deg_gene_column = gene_column,
     pvalue_type = c("nominal", "adjusted"),
-    statistical_method = c("anova", "t-test", "kruskal"),
+    statistical_method = c("auto", "anova", "t-test", "kruskal", "paired-wilcoxon", "paired-t-test"),
     p_adjust_method = "BH",
     duplicate_aggregation = c("mean", "sum", "keep"),
     minimum_samples_per_category = 3L,
@@ -186,6 +188,9 @@ omix_gene_boxplots <- function(
     image_width = 5,
     image_height = 5.5,
     image_dpi = 300,
+    donor_matching = c("none", "required"),
+    connect_pairs = FALSE,
+    show_pair_subtitle = FALSE,
     ...) {
   omix_validate_table(expression_table, "expression_table")
   omix_validate_table(sample_metadata, "sample_metadata")
@@ -212,7 +217,25 @@ omix_gene_boxplots <- function(
   duplicate_aggregation <- match.arg(duplicate_aggregation)
   categories <- omix_parse_csv_values(categories)
   colors <- omix_resolve_legacy_colors(colors)
+  plot_type <- match.arg(plot_type)
   legacy_plot_type <- omix_plot_type_to_legacy(plot_type)
+  donor_matching <- match.arg(donor_matching)
+  if (!is.logical(connect_pairs) || length(connect_pairs) != 1L || is.na(connect_pairs))
+    stop("connect_pairs must be one Boolean")
+  if (!is.logical(show_pair_subtitle) || length(show_pair_subtitle) != 1L || is.na(show_pair_subtitle))
+    stop("show_pair_subtitle must be one Boolean")
+  if (statistical_method == "auto") statistical_method <- if (donor_matching == "required") "paired-wilcoxon" else "anova"
+  if (donor_matching == "required") {
+    return(omix_donor_paired_boxplots(expression_table, sample_metadata, genes,
+      gene_column, sample_column, category_column, categories, statistics_mode,
+      statistical_method, p_adjust_method, pvalue_type, minimum_samples_per_category,
+      plot_type, title, y_axis_label, colors, connect_pairs, output_dir,
+      image_width, image_height, image_dpi, show_pair_subtitle = show_pair_subtitle,
+      renderer_overrides = extra_arguments))
+  }
+  if (show_pair_subtitle) stop("Pair subtitle requires donor_matching=required")
+  if (connect_pairs || startsWith(statistical_method, "paired-"))
+    stop("Paired tests and connecting lines require donor_matching=required")
   expression_table <- omix_aggregate_duplicate_genes(
     expression_table = expression_table,
     sample_metadata = sample_metadata,
@@ -262,7 +285,9 @@ omix_gene_boxplots <- function(
       )
     )
   } else {
-    if (identical(statistics_mode, "none")) legacy_arguments$add_annotations <- FALSE
+    if (identical(statistics_mode, "none")) {
+      legacy_arguments$add_annotations <- FALSE
+    }
     legacy_result <- do.call(
       gene_boxplot_with_stats,
       c(

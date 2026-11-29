@@ -133,13 +133,18 @@ Comparison bars and italic p-value labels are black. Leave `colors` empty to
 retain these defaults, or supply comma-separated original color names in group
 order.
 
+Within-plot and precomputed DEG comparisons use the same thin significance
+bar and italic p-value label defaults. The direct R interface also supports
+`annotation_line_width` and `annotation_text_size` overrides when automatic
+font scaling is disabled.
+
 ## Parameter contract
 
 The machine-readable schema classifies every portable CLI control for
 deterministic deployment comparison:
 
 - Three **public inputs** identify the expression, metadata, and optional DEG
-  tables. Fourteen **public parameters** cover gene and group selection,
+  tables. **Public parameters** cover gene and group selection, matching,
   statistics source, display settings, and output location.
 - Five **advanced parameters** cover within-plot p-value adjustment, duplicate
   aggregation, and exported image dimensions. Advanced controls remain
@@ -172,3 +177,75 @@ machine-readable input, parameter, and output contract.
 
 **Deployment repository:**
 [OMIX-Gene-Boxplots](https://github.com/NIDAP-Community/OMIX-Gene-Boxplots)
+
+## Donor-paired tumor/normal comparisons (1.1.0)
+
+For TCGA primary tumors versus solid-tissue normals, explicitly request
+`statistics_mode=within_plot` and `donor_matching=required`. Metadata needs
+`donor_id`, `project_id`, and text `sample_type_code` (`01`/`11`) alongside
+the sample and category columns. Supply exactly two categories in the desired
+display/contrast order. The first policy supports one project only; it does
+not generalize these tissue codes to other datasets or repeated visits.
+
+The application requires unique gene/sample identities and finite expression
+for the complete requested gene panel before matching donors. It rejects
+multiple eligible samples per donor/tissue rather than selecting arbitrarily.
+Unmatched donors and incomplete panels are recorded in the selection audit.
+At least `minimum_samples_per_category` pairs must remain (default three).
+
+`statistical_method=auto` resolves to a two-sided paired Wilcoxon signed-rank
+test for matched data and ANOVA for independent data. Select `paired-t-test`
+explicitly when a paired-mean analysis is appropriate. The Wilcoxon path uses
+`exact=FALSE, correct=TRUE` for consistent handling of ties/zero differences;
+its null concerns the paired-difference distribution symmetric about zero.
+All-zero differences or non-estimable tests return a status and missing p-value,
+never a fabricated significance result. No test is selected by its p-value.
+
+Multiple-testing adjustment defaults to BH across the full requested gene
+panel for this one paired contrast, including non-estimable hypotheses in the
+family size. Raw p-values remain the default display; choose
+`pvalue_type=adjusted` to display the adjusted value. The effect summaries are
+mean/median donor differences, group1 minus group2; they are not raw-count fold
+changes. Precomputed DEG annotations are not accepted in this matched mode.
+
+Matched plots use the same theme, palette, boxes, legend and significance-bar
+rules as independent plots. Bars use the selected paired nominal or adjusted
+p-value; non-significant and non-estimable results have no bar under the
+canonical threshold. Long titles wrap within the output width.
+`show_pair_subtitle=true` adds the number of matched donors and paired test
+name beneath the title; it is off by default.
+
+`connect_pairs=true` joins each donor's two observations. Points use matching
+horizontal offsets so lines meet their endpoints, with no vertical jitter.
+Without connecting lines, matched plots use the same jitter defaults as
+independent plots.
+The plot retains all selected observations. For matched plots,
+`statistics_mode=none` skips statistical testing. The existing independent
+workflow retains its historical behavior: it hides annotations but still
+computes and returns within-plot statistics.
+
+Additional matched outputs: `gene_boxplot_donor_pairs.csv`,
+`gene_boxplot_donor_selection_audit.csv`, and
+`gene_boxplot_donor_matching_summary.csv`. The long expression table includes
+donor/project/tissue identity. Selection/QC exclusions before input preparation
+remain the caller's responsibility.
+
+For direct R calls with an output directory, `output_files` includes the
+standard plot and table paths plus `donor_pairs`, `donor_selection_audit`,
+and `donor_matching_summary`. Without an output directory, the call returns
+plots and statistics in memory and `output_files` is empty; no PNGs are exported.
+
+```bash
+Rscript scripts/run_gene_boxplots.R \
+  --expression_table /path/to/expression.tsv \
+  --metadata_table /path/to/metadata.tsv \
+  --genes CD8A,STC1 --categories Primary_tumor,Solid_tissue_normal \
+  --statistics_mode within_plot --donor_matching required \
+  --statistical_method paired-wilcoxon --connect_pairs true \
+  --y_axis_label 'TMM log2CPM' --output_dir /path/to/results
+```
+
+Method references: [R Wilcoxon documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/wilcox.test.html)
+and [R paired t-test documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/t.test.html).
+
+OncoChat container adapter: [gene-boxplots](https://github.com/NIDAP-Community/gene-boxplots).

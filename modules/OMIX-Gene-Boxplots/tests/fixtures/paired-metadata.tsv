@@ -1,0 +1,11 @@
+Sample	Group	donor_id	project_id	sample_type_code
+T1	Tumor	D1	3	01
+T2	Tumor	D2	3	01
+T3	Tumor	D3	3	01
+T4	Tumor	D4	3	01
+T5	Tumor	D5	3	01
+N1	Normal	D1	3	11
+N2	Normal	D2	3	11
+N3	Normal	D3	3	11
+N4	Normal	D4	3	11
+N5	Normal	D5	3	11

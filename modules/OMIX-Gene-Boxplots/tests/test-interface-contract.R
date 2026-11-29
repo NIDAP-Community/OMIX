@@ -133,7 +133,10 @@ for (parameter_name in parameter_names) {
 expected_allowed <- list(
   statistics_mode = c("precomputed_deg", "within_plot", "none"),
   pvalue_type = c("nominal", "adjusted"),
-  statistical_method = c("anova", "t-test", "kruskal"),
+  statistical_method = c("auto", "anova", "t-test", "kruskal", "paired-wilcoxon", "paired-t-test"),
+  donor_matching = c("none", "required"),
+  connect_pairs = c("true", "false"),
+  show_pair_subtitle = c("true", "false"),
   p_adjust_method = c(
     "BH", "none", "bonferroni", "holm", "fdr", "hochberg", "hommel", "BY"
   ),
