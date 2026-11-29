@@ -624,6 +624,61 @@ stopifnot(
   !isTRUE(all.equal(numeric_cov[["B-A_tstat"]], with_factors[["B-A_tstat"]])),
   identical(attr(factor_cov, "omix_deg_run")$modeled_covariates, "Site")
 )
+# A numeric covariate triggers an exact refit, which must retain the donor
+# correlation estimated by the two-pass repeated-measures voom workflow.
+numeric_repeated <- run_release(normalization_factors = release_factors,
+  donor_variable_column = "Donor", covariate_columns = "Integrity",
+  numeric_covariate_columns = "Integrity")
+repeated_design <- cbind(A = as.numeric(subset_meta$Condition == "A"),
+                         B = as.numeric(subset_meta$Condition == "B"),
+                         covariate_1 = as.numeric(scale(subset_meta$Integrity)))
+repeated_donor <- factor(subset_meta$Donor)
+first_voom <- limma::voom(reference_dge, repeated_design, normalize.method = "none",
+                          span = 0.5, adaptive.span = FALSE)
+first_corr <- limma::duplicateCorrelation(first_voom, repeated_design, block = repeated_donor)$consensus.correlation
+second_voom <- limma::voom(reference_dge, repeated_design, normalize.method = "none",
+                           block = repeated_donor, correlation = first_corr,
+                           span = 0.5, adaptive.span = FALSE)
+second_corr <- limma::duplicateCorrelation(second_voom, repeated_design, block = repeated_donor)$consensus.correlation
+contrast <- limma::makeContrasts(`B-A` = B - A, levels = repeated_design)
+repeated_refit_design <- limma::contrastAsCoef(repeated_design, contrast[, 1L], first = TRUE)$design
+repeated_ref <- limma::topTable(limma::eBayes(limma::lmFit(second_voom, repeated_refit_design,
+                           block = repeated_donor, correlation = second_corr)),
+                           coef = 1L, number = Inf, sort.by = "none")
+unblocked_ref <- limma::topTable(limma::eBayes(limma::lmFit(second_voom, repeated_refit_design)),
+                                coef = 1L, number = Inf, sort.by = "none")
+stopifnot(isTRUE(all.equal(numeric_repeated[["B-A_logFC"]], repeated_ref$logFC, tolerance = 1e-10)),
+          isTRUE(all.equal(numeric_repeated[["B-A_tstat"]], repeated_ref$t, tolerance = 1e-10)),
+          isTRUE(all.equal(numeric_repeated[["B-A_pval"]], repeated_ref$P.Value, tolerance = 1e-10)),
+          isTRUE(all.equal(numeric_repeated[["B-A_adjpval"]], repeated_ref$adj.P.Val, tolerance = 1e-10)),
+          max(abs(repeated_ref$t - unblocked_ref$t)) > 1e-4)
+
+# Exercise the same repeated-measures case through the public CLI.
+cli_fixture_dir <- tempfile("omix-deg-donor-numeric-")
+dir.create(cli_fixture_dir)
+cli_counts <- file.path(cli_fixture_dir, "counts.csv")
+cli_metadata <- file.path(cli_fixture_dir, "metadata.csv")
+cli_factors <- file.path(cli_fixture_dir, "factors.csv")
+cli_output <- file.path(cli_fixture_dir, "output")
+utils::write.csv(release_dataset, cli_counts, row.names = FALSE)
+utils::write.csv(release_metadata, cli_metadata, row.names = FALSE)
+utils::write.csv(release_factors, cli_factors, row.names = FALSE)
+cli_log <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"),
+  args = c(file.path(module_root, "scripts", "run_deg_analysis.R"),
+           "--counts", shQuote(cli_counts), "--metadata", shQuote(cli_metadata),
+           "--gene_names_column", "Gene", "--contrast_variable_columns", "Condition",
+           "--samples_to_include", paste(subset_samples, collapse = ","),
+           "--contrasts", "B-A", "--donor_variable_column", "Donor",
+           "--covariate_columns", "Integrity", "--numeric_covariate_columns", "Integrity",
+           "--normalization_factors", shQuote(cli_factors), "--return_batch_corrected_values", "false",
+           "--write_normalization_diagnostics", "false", "--output_dir", shQuote(cli_output)),
+  stdout = TRUE, stderr = TRUE))
+cli_status <- attr(cli_log, "status")
+if (!is.null(cli_status) && cli_status != 0L) stop(paste(cli_log, collapse = "\n"))
+cli_result <- utils::read.csv(file.path(cli_output, "DEG_Analysis.csv"), check.names = FALSE)
+stopifnot(isTRUE(all.equal(cli_result[["B-A_tstat"]], repeated_ref$t, tolerance = 1e-10)),
+          isTRUE(all.equal(cli_result[["B-A_adjpval"]], repeated_ref$adj.P.Val, tolerance = 1e-10)))
+unlink(cli_fixture_dir, recursive = TRUE)
 expect_error_text(run_release(normalization_factors = release_factors, numeric_covariate_columns = "Integrity"),
                   "must also be listed in covariate_columns")
 expect_error_text(run_release(normalization_factors = release_factors, covariate_columns = "Site",

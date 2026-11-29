@@ -280,6 +280,9 @@ Rscript scripts/run_deg_analysis.R --counts counts.tsv --metadata metadata.tsv \
   donor) is then confounded with the donor term and is rejected.
 - `--numeric_covariate_columns` models listed `--covariate_columns` as
   centred, scaled numbers (for example RNA integrity) instead of factors.
+  When used with repeated donor measurements and the default
+  `duplicate_correlation` design, each contrast refit retains the estimated
+  within-donor correlation.
 
 ## Optional object integrations
 

@@ -26,11 +26,13 @@ schema_controls <- c(
 
 # Read literal optparse declarations so the test detects a new CLI control that
 # was not added to the canonical contract, or a default changed in only one
-# location. The module intentionally uses string defaults for every CLI option.
+# location. Defaults include quoted strings and numeric literals.
 entrypoint_lines <- readLines(entrypoint_path, warn = FALSE)
 option_lines <- grep("make_option\\(\"--", entrypoint_lines, value = TRUE)
 cli_names <- sub('.*make_option\\(\"--([^\"]+)\".*', "\\1", option_lines)
-cli_defaults <- sub('.*default = \"([^\"]*)\".*', "\\1", option_lines)
+cli_defaults <- sub('.*default = ("[^"]*"|[0-9.]+L?).*', "\\1", option_lines)
+cli_defaults <- sub('^"(.*)"$', "\\1", cli_defaults)
+cli_defaults <- sub('L$', "", cli_defaults)
 names(cli_defaults) <- cli_names
 
 stopifnot(
@@ -61,6 +63,13 @@ expected_classification <- c(
   normalization_method = "advanced",
   write_normalization_diagnostics = "advanced",
   summarization_method = "advanced",
+  normalization_factors = "advanced",
+  normalization_scope = "advanced",
+  low_count_filter = "advanced",
+  whole_matrix_cpm_threshold = "advanced",
+  whole_matrix_min_samples = "advanced",
+  paired_design = "advanced",
+  numeric_covariate_columns = "advanced",
   output_dir = "internal"
 )
 
@@ -89,7 +98,10 @@ expected_choices <- list(
     "TMM + Cyclic Loess", "TMMwsp", "RLE", "Upper Quartile"
   ),
   write_normalization_diagnostics = c("auto", "true", "false"),
-  summarization_method = c("auto", "sum", "mean", "max")
+  summarization_method = c("auto", "sum", "mean", "max"),
+  normalization_scope = c("selected_samples", "supplied_matrix"),
+  low_count_filter = c("cpm", "none"),
+  paired_design = c("duplicate_correlation", "blocked")
 )
 for (control_name in names(expected_choices)) {
   stopifnot(identical(
@@ -104,7 +116,7 @@ user_settable <- schema_controls[vapply(
   logical(1)
 )]
 stopifnot(
-  length(user_settable) == 20L,
+  length(user_settable) == 27L,
   all(vapply(user_settable, function(control) nzchar(control$type), logical(1))),
   all(vapply(user_settable, function(control) {
     !is.null(control$description) && nzchar(control$description)
