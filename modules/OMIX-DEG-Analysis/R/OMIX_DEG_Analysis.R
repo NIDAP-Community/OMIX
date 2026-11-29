@@ -58,6 +58,23 @@
 #'   repeated-measures analyses and `FALSE` otherwise.
 #' @param summarization_method How duplicate gene IDs are summarised before
 #'   modelling. Raw counts should normally use `"sum"`.
+#' @param normalization_factors Optional data frame of precomputed library-size
+#'   normalization for raw counts, normally the factors of a released whole
+#'   dataset. Columns: the sample identifier (`sample_names_column`, or
+#'   `sample_name` as written in IODC raw-count releases), `library_size` and
+#'   `norm_factor` (`tmm_factor` is accepted as an alias).
+#'   When supplied, every selected sample must be present, its library size
+#'   must equal its count column sum, edgeR `calcNormFactors()` is not called,
+#'   and low-expression filtering is not allowed: the selected samples keep the
+#'   normalization of the whole release. Default: `NULL` (factors are computed
+#'   from the selected samples, as before).
+#' @param paired_design How `donor_variable_column` enters the model:
+#'   `"duplicate_correlation"` (default) estimates a consensus within-donor
+#'   correlation; `"blocked"` adds the donor as a fixed effect, the classical
+#'   paired design (for example tumour versus matched normal).
+#' @param numeric_covariate_columns Optional covariate columns, among
+#'   `covariate_columns`, to model as numeric (centred and scaled) rather than
+#'   as factors, for example RNA integrity.
 #'
 #' @return A data frame with gene-level statistics followed by one downstream
 #'   expression column per selected sample. A run summary is attached in the
@@ -121,8 +138,12 @@
   return_expression_matrix = TRUE,
   return_batch_corrected_values = TRUE,
   remove_donor_effect_for_downstream = !is.null(donor_variable_column),
-  summarization_method = "sum"
+  summarization_method = "sum",
+  normalization_factors = NULL,
+  paired_design = c("duplicate_correlation", "blocked"),
+  numeric_covariate_columns = NULL
 ) {
+  paired_design <- match.arg(paired_design)
   required_packages <- c("edgeR", "limma")
   unavailable <- required_packages[!vapply(
     required_packages,
@@ -141,6 +162,20 @@
   covariate_columns <- unique(as.character(covariate_columns))
   batch_effect_columns <- unique(as.character(batch_effect_columns))
   donor_variable_column <- as.character(donor_variable_column)
+  numeric_covariate_columns <- unique(as.character(numeric_covariate_columns))
+  if (length(setdiff(numeric_covariate_columns, covariate_columns)) > 0L) {
+    stop("numeric_covariate_columns must also be listed in covariate_columns.")
+  }
+  if (identical(paired_design, "blocked") && length(donor_variable_column) != 1L) {
+    stop("paired_design = 'blocked' requires donor_variable_column.")
+  }
+  supplied_factors <- !is.null(normalization_factors)
+  if (supplied_factors && isTRUE(filter_low_expression)) {
+    stop(
+      "normalization_factors keeps the gene set and normalization of the released dataset; ",
+      "set filter_low_expression = FALSE."
+    )
+  }
 
   if (length(contrast_variable_columns) < 1L || length(contrast_variable_columns) > 2L) {
     stop("contrast_variable_columns must contain one or two metadata columns.")
@@ -318,6 +353,16 @@
       if (anyNA(value)) {
         stop("Covariate '", column, "' contains missing values.")
       }
+      if (column %in% numeric_covariate_columns) {
+        numeric_value <- suppressWarnings(as.numeric(as.character(value)))
+        if (anyNA(numeric_value) || any(!is.finite(numeric_value))) {
+          stop("Numeric covariate '", column, "' contains non-numeric values.")
+        }
+        if (stats::sd(numeric_value) == 0) {
+          stop("Numeric covariate '", column, "' is constant across the selected samples.")
+        }
+        return(as.numeric(scale(numeric_value)))
+      }
       factor(value)
     })
     names(covariate_data) <- paste0(".omix_cov_", seq_along(covariate_data))
@@ -334,16 +379,84 @@
   } else {
     design <- group_design
   }
+  if (identical(paired_design, "blocked")) {
+    donor_factor <- factor(sample_metadata[[donor_variable_column]])
+    donor_design <- stats::model.matrix(~ donor_factor)[, -1L, drop = FALSE]
+    colnames(donor_design) <- paste0("donor_", seq_len(ncol(donor_design)))
+    design <- cbind(design, donor_design)
+  }
   if (!limma::is.fullrank(design)) {
     non_estimable <- limma::nonEstimable(design)
     stop(
-      "The design is not full rank; biological groups and covariates are confounded. ",
+      "The design is not full rank; biological groups and covariates are confounded",
+      if (identical(paired_design, "blocked")) {
+        " (a covariate that is constant within each donor cannot be used with a blocked paired design)"
+      } else {
+        ""
+      },
+      ". ",
       "Non-estimable coefficient(s): ",
       paste(non_estimable, collapse = ", ")
     )
   }
 
-  dge <- edgeR::DGEList(counts = raw_counts)
+  if (supplied_factors) {
+    factor_table <- as.data.frame(normalization_factors, check.names = FALSE)
+    if (!"norm_factor" %in% names(factor_table) && "tmm_factor" %in% names(factor_table)) {
+      factor_table$norm_factor <- factor_table$tmm_factor
+    }
+    factor_id_column <- if (sample_names_column %in% names(factor_table)) {
+      sample_names_column
+    } else if ("sample_name" %in% names(factor_table)) {
+      "sample_name"
+    } else {
+      sample_names_column
+    }
+    missing_factor_columns <- setdiff(
+      c(factor_id_column, "library_size", "norm_factor"),
+      names(factor_table)
+    )
+    if (length(missing_factor_columns) > 0L) {
+      stop("normalization_factors is missing column(s): ", paste(missing_factor_columns, collapse = ", "))
+    }
+    if (anyDuplicated(factor_table[[factor_id_column]])) {
+      stop("normalization_factors contains duplicate sample identifiers.")
+    }
+    factor_rows <- match(colnames(raw_counts), as.character(factor_table[[factor_id_column]]))
+    if (anyNA(factor_rows)) {
+      stop(
+        "normalization_factors has no entry for sample(s): ",
+        paste(colnames(raw_counts)[is.na(factor_rows)], collapse = ", ")
+      )
+    }
+    supplied_library_size <- as.numeric(factor_table$library_size[factor_rows])
+    supplied_norm_factor <- as.numeric(factor_table$norm_factor[factor_rows])
+    if (any(!is.finite(supplied_library_size)) || any(supplied_library_size <= 0) ||
+        any(!is.finite(supplied_norm_factor)) || any(supplied_norm_factor <= 0)) {
+      stop("normalization_factors library_size and norm_factor must be finite and positive.")
+    }
+    column_totals <- colSums(raw_counts)
+    mismatch <- abs(column_totals - supplied_library_size) > 1e-6 * pmax(supplied_library_size, 1)
+    if (any(mismatch)) {
+      stop(
+        "normalization_factors library_size differs from the count column sum for sample(s): ",
+        paste(head(colnames(raw_counts)[mismatch], 5L), collapse = ", "),
+        ". Supply the released count matrix unchanged."
+      )
+    }
+    if (!identical(normalization_profile[["library_size"]], "TMM") ||
+        !identical(normalization_profile[["voom_scale"]], "none")) {
+      stop("normalization_factors can only be used with normalization_method = 'TMM'.")
+    }
+    # Factors of a whole release need not multiply to one over a subset.
+    dge <- suppressWarnings(edgeR::DGEList(
+      counts = raw_counts,
+      lib.size = supplied_library_size,
+      norm.factors = supplied_norm_factor
+    ))
+  } else {
+    dge <- edgeR::DGEList(counts = raw_counts)
+  }
   genes_before_filtering <- nrow(dge)
   if (isTRUE(filter_low_expression)) {
     keep <- edgeR::filterByExpr(dge, design = group_design)
@@ -358,14 +471,16 @@
     prior.count = 0.5,
     normalized.lib.sizes = FALSE
   )
-  dge <- edgeR::calcNormFactors(dge, method = normalization_profile[["library_size"]])
+  if (!supplied_factors) {
+    dge <- edgeR::calcNormFactors(dge, method = normalization_profile[["library_size"]])
+  }
   write_diagnostics <- isTRUE(normalization_diagnostics) && !is.null(diagnostics_output_dir)
 
   # limma 3.66 enabled adaptive span selection by default, while the published
   # OMIX runtime used the established fixed 0.5 span. Repeat these arguments on
   # every pass so both the preliminary and final precision weights remain
   # reproducible across supported limma releases.
-  if (length(donor_variable_column) == 1L) {
+  if (length(donor_variable_column) == 1L && identical(paired_design, "duplicate_correlation")) {
     donor <- factor(sample_metadata[[donor_variable_column]])
     voom_first_pass <- limma::voom(
       dge,
@@ -412,7 +527,7 @@
     )
     fit <- limma::lmFit(voom_expression, design)
     correlation_fit <- NULL
-    model_type <- "linear"
+    model_type <- if (identical(paired_design, "blocked")) "paired_blocked" else "linear"
   }
 
   diagnostic_files <- character()
@@ -428,8 +543,32 @@
   }
 
   contrast_matrix <- limma::makeContrasts(contrasts = model_contrast_labels, levels = design)
-  fit <- limma::contrasts.fit(fit, contrast_matrix)
-  fit <- limma::eBayes(fit)
+  # With voom weights and donor blocks or numeric covariates the design is not
+  # orthogonal, and limma documents contrasts.fit() standard errors as
+  # approximate there. These newer options therefore refit each contrast as a
+  # model coefficient (exact); the established path is unchanged.
+  exact_contrasts <- identical(paired_design, "blocked") || length(numeric_covariate_columns) > 0L
+  if (exact_contrasts) {
+    per_contrast <- lapply(seq_len(ncol(contrast_matrix)), function(index) {
+      reparametrized <- limma::contrastAsCoef(design, contrast_matrix[, index], first = TRUE)
+      limma::eBayes(limma::lmFit(voom_expression, reparametrized$design))
+    })
+    take <- function(component) {
+      values <- vapply(per_contrast, function(single) single[[component]][, 1L], numeric(nrow(voom_expression$E)))
+      values <- matrix(values, nrow = nrow(voom_expression$E), dimnames = list(rownames(voom_expression$E), colnames(contrast_matrix)))
+      values
+    }
+    fit <- list(
+      coefficients = take("coefficients"),
+      stdev.unscaled = take("stdev.unscaled"),
+      t = take("t"),
+      p.value = take("p.value"),
+      s2.post = per_contrast[[1L]]$s2.post
+    )
+  } else {
+    fit <- limma::contrasts.fit(fit, contrast_matrix)
+    fit <- limma::eBayes(fit)
+  }
 
   expression_for_downstream <- voom_expression$E
   adjustment_columns <- batch_effect_columns[vapply(
@@ -511,7 +650,15 @@
     input_matrix_type = "raw_integer_counts",
     model_type = model_type,
     normalization_method = normalization_profile[["label"]],
-    library_size_normalization = normalization_profile[["library_size"]],
+    library_size_normalization = if (supplied_factors) {
+      "supplied_TMM_factors"
+    } else {
+      normalization_profile[["library_size"]]
+    },
+    normalization_factor_source = if (supplied_factors) "supplied" else "computed_on_selected_samples",
+    paired_design = if (length(donor_variable_column) == 1L) paired_design else "none",
+    contrast_estimation = if (exact_contrasts) "refit_per_contrast" else "contrasts_fit",
+    numeric_covariates = numeric_covariate_columns,
     voom_scale_normalization = normalization_profile[["voom_scale"]],
     voom_trend_span = 0.5,
     voom_adaptive_span = FALSE,
@@ -563,6 +710,8 @@
 #'   `FALSE` for continuous donor means.
 #' @param summarization_method Duplicate-gene summarization. Defaults to `sum`
 #'   for raw counts and `mean` for Harmony-corrected expression.
+#' @param filter_low_expression When `normalization_factors` is supplied, the
+#'   default is `FALSE`; requesting `TRUE` is an error.
 #'
 #' @inheritParams .omix_deg_analysis_raw_counts
 #' @return A standardized DEG table with a run-provenance attribute.
@@ -585,15 +734,19 @@ omix_deg_analysis <- function(
   return_expression_matrix = TRUE,
   return_batch_corrected_values = NULL,
   remove_donor_effect_for_downstream = NULL,
-  summarization_method = NULL
+  summarization_method = NULL,
+  normalization_factors = NULL,
+  paired_design = "duplicate_correlation",
+  numeric_covariate_columns = NULL
 ) {
   analysis_mode <- match.arg(analysis_mode)
+  numeric_covariate_columns <- .omix_deg_optional_columns(numeric_covariate_columns)
   batch_effect_columns <- .omix_deg_optional_columns(batch_effect_columns)
   covariate_columns <- .omix_deg_optional_columns(covariate_columns)
   donor_variable_column <- .omix_deg_optional_columns(donor_variable_column)
 
   if (is.null(filter_low_expression)) {
-    filter_low_expression <- identical(analysis_mode, "raw_counts")
+    filter_low_expression <- identical(analysis_mode, "raw_counts") && is.null(normalization_factors)
   }
   if (is.null(normalization_method) || identical(normalization_method, "auto")) {
     normalization_method <- if (identical(analysis_mode, "raw_counts")) "TMM" else "None"
@@ -647,8 +800,19 @@ omix_deg_analysis <- function(
       return_expression_matrix = return_expression_matrix,
       return_batch_corrected_values = return_batch_corrected_values,
       remove_donor_effect_for_downstream = remove_donor_effect_for_downstream,
-      summarization_method = summarization_method
+      summarization_method = summarization_method,
+      normalization_factors = normalization_factors,
+      paired_design = paired_design,
+      numeric_covariate_columns = numeric_covariate_columns
     ))
+  }
+  if (!is.null(normalization_factors) || !identical(paired_design, "duplicate_correlation") ||
+      length(numeric_covariate_columns) > 0L) {
+    stop(
+      "normalization_factors, paired_design = 'blocked' and numeric_covariate_columns ",
+      "apply only to analysis_mode = 'raw_counts'.",
+      call. = FALSE
+    )
   }
 
   if (length(batch_effect_columns) > 0L) {

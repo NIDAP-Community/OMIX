@@ -96,6 +96,9 @@ option_list <- list(
   make_option("--normalization_method", type = "character", default = "auto"),
   make_option("--write_normalization_diagnostics", type = "character", default = "auto"),
   make_option("--summarization_method", type = "character", default = "auto"),
+  make_option("--normalization_factors", type = "character", default = "", help = "Optional table of released library sizes and TMM factors (sample column or sample_name, library_size, norm_factor or tmm_factor). When given, factors are not recomputed on the selected samples and low-expression filtering must stay off [default: blank]"),
+  make_option("--paired_design", type = "character", default = "duplicate_correlation", help = "How --donor_variable_column is modelled: duplicate_correlation or blocked (donor as a fixed effect) [default: %default]"),
+  make_option("--numeric_covariate_columns", type = "character", default = "", help = "Comma-separated covariate columns (also listed in --covariate_columns) to model as numeric, centred and scaled"),
   make_option("--output_dir", type = "character", default = "results")
 )
 opt <- parse_args(OptionParser(option_list = option_list))
@@ -153,6 +156,13 @@ if (length(selected_samples) == 0L) {
 if (length(selected_samples) == 0L) stop("No selected metadata sample IDs occur in the count table.")
 dir.create(opt$output_dir, recursive = TRUE, showWarnings = FALSE)
 
+normalization_factors <- NULL
+if (nzchar(opt$normalization_factors)) {
+  factors_path <- required_path(opt$normalization_factors, "normalization_factors")
+  normalization_factors <- read_tabular_input(factors_path)
+  input_summary <- c(input_summary, paste("normalization factors:", factors_path))
+}
+
 results <- omix_deg_analysis(
   Dataset = counts,
   Metadata_Table = metadata,
@@ -178,7 +188,10 @@ results <- omix_deg_analysis(
   diagnostics_output_dir = opt$output_dir,
   return_batch_corrected_values = as_auto_logical(opt$return_batch_corrected_values, "return_batch_corrected_values"),
   remove_donor_effect_for_downstream = as_auto_logical(opt$remove_donor_effect_for_downstream, "remove_donor_effect_for_downstream"),
-  summarization_method = opt$summarization_method
+  summarization_method = opt$summarization_method,
+  normalization_factors = normalization_factors,
+  paired_design = tolower(trimws(opt$paired_design)),
+  numeric_covariate_columns = split_csv(opt$numeric_covariate_columns)
 )
 
 utils::write.csv(results, file.path(opt$output_dir, "DEG_Analysis.csv"), row.names = FALSE, na = "")
@@ -214,6 +227,9 @@ writeLines(c(
     if (identical(run_summary$analysis_mode, "raw_counts")) "voom precision weights plus ebayes" else run_summary$variance_model
   ),
   paste("normalization profile:", run_summary$normalization_method),
+  paste("normalization factor source:", run_summary$normalization_factor_source),
+  paste("paired design:", run_summary$paired_design),
+  paste("numeric covariates:", if (length(run_summary$numeric_covariates)) paste(run_summary$numeric_covariates, collapse = ", ") else "none"),
   paste("library-size normalization:", run_summary$library_size_normalization),
   paste("voom-scale normalization:", run_summary$voom_scale_normalization),
   paste(

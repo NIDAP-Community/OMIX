@@ -219,6 +219,34 @@ Normalization does not replace modelling known technical batch variables. The
 diagnostic plots above are written by default; disable them with
 `--write_normalization_diagnostics false`.
 
+### Released whole-dataset normalization
+
+When the counts come from a release whose normalization was computed once on
+the whole dataset (for example an IODC raw-count release), supply its factors
+so a subset keeps that normalization rather than being renormalized:
+
+```bash
+Rscript scripts/run_deg_analysis.R --counts counts.tsv --metadata metadata.tsv \
+  --normalization_factors tmm_normalization_factors.tsv \
+  --gene_names_column Gene --sample_names_column Sample \
+  --contrast_variable_columns Group --contrasts Tumor-Normal \
+  --donor_variable_column Donor --paired_design blocked \
+  --covariate_columns TIN --numeric_covariate_columns TIN --output_dir results
+```
+
+- The factor table needs the sample identifier (`--sample_names_column` or
+  `sample_name`), `library_size` and `norm_factor` (or `tmm_factor`). Every
+  selected sample must be present and its library size must equal its count
+  column sum, so supply the released count matrix unchanged.
+- `calcNormFactors()` is not called and filtering must stay off (the release
+  already fixed the gene set); the profile must be `TMM`. voom precision
+  weights are still estimated for the selected samples and design.
+- `--paired_design blocked` adds the donor as a fixed effect: each sample is
+  compared within its donor. A donor-level covariate (constant within each
+  donor) is then confounded with the donor term and is rejected.
+- `--numeric_covariate_columns` models listed `--covariate_columns` as
+  centred, scaled numbers (for example RNA integrity) instead of factors.
+
 ## Optional object integrations
 
 ### MOSuite MOO

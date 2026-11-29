@@ -513,4 +513,134 @@ for (column in c("B-A_logFC", "B-A_tstat", "B-A_pval", "B-A_adjpval")) {
   )))
 }
 
+# --- Released whole-dataset normalization factors ------------------------------
+# A subset analysed with the factors of the whole dataset must reproduce the
+# whole-dataset voom log2CPM exactly; recomputing factors on the subset must not.
+set.seed(7311)
+release_samples <- paste0("R", 1:12)
+release_counts <- matrix(stats::rnbinom(300L * 12L, mu = 120, size = 6), ncol = 12L,
+                         dimnames = list(paste0("Gene", 1:300), release_samples))
+release_counts[1:40, 7:12] <- release_counts[1:40, 7:12] * 3
+release_counts[, c(2L, 9L)] <- release_counts[, c(2L, 9L)] * 2.5
+release_dge <- edgeR::calcNormFactors(edgeR::DGEList(release_counts), method = "TMM")
+release_factors <- data.frame(Sample = release_samples,
+                              library_size = release_dge$samples$lib.size,
+                              tmm_factor = release_dge$samples$norm.factors)
+release_log_cpm <- limma::voom(release_dge, normalize.method = "none", span = 0.5, adaptive.span = FALSE)$E
+release_dataset <- data.frame(Gene = rownames(release_counts), release_counts, check.names = FALSE)
+release_metadata <- data.frame(
+  Sample = release_samples,
+  Condition = rep(c("A", "B"), each = 6L),
+  Donor = paste0("D", rep(1:6, times = 2L)),
+  Integrity = c(70, 65, 72, 68, 71, 66, 60, 74, 63, 69, 67, 73),
+  Site = rep(c("S1", "S2", "S3"), times = 4L),
+  stringsAsFactors = FALSE
+)
+subset_samples <- c("R1", "R2", "R3", "R4", "R7", "R8", "R9", "R10")
+run_release <- function(...) {
+  omix_deg_analysis(
+    Dataset = release_dataset, Metadata_Table = release_metadata, sample_names_column = "Sample",
+    samples_to_include = subset_samples, gene_names_column = "Gene",
+    contrast_variable_columns = "Condition", contrasts = "B-A",
+    return_batch_corrected_values = FALSE, ...
+  )
+}
+with_factors <- run_release(normalization_factors = release_factors)
+recomputed <- run_release(filter_low_expression = FALSE)
+stopifnot(
+  isTRUE(all.equal(as.matrix(with_factors[, subset_samples]), release_log_cpm[, subset_samples],
+                   tolerance = 1e-12, check.attributes = FALSE)),
+  max(abs(as.matrix(recomputed[, subset_samples]) - release_log_cpm[, subset_samples])) > 1e-6,
+  identical(attr(with_factors, "omix_deg_run")$normalization_factor_source, "supplied"),
+  identical(attr(with_factors, "omix_deg_run")$library_size_normalization, "supplied_TMM_factors"),
+  identical(attr(recomputed, "omix_deg_run")$normalization_factor_source, "computed_on_selected_samples"),
+  identical(attr(with_factors, "omix_deg_run")$genes_modelled, nrow(release_counts))
+)
+# norm_factor is accepted as well as tmm_factor
+alias_factors <- release_factors
+names(alias_factors)[names(alias_factors) == "tmm_factor"] <- "norm_factor"
+stopifnot(isTRUE(all.equal(run_release(normalization_factors = alias_factors)[["B-A_tstat"]],
+                           with_factors[["B-A_tstat"]], tolerance = 1e-12)))
+
+# The IODC release column name sample_name is accepted as the identifier.
+release_style <- release_factors
+names(release_style)[names(release_style) == "Sample"] <- "sample_name"
+stopifnot(isTRUE(all.equal(run_release(normalization_factors = release_style)[["B-A_tstat"]],
+                           with_factors[["B-A_tstat"]], tolerance = 1e-12)))
+
+expect_error_text <- function(expr, text) {
+  message_text <- tryCatch({ force(expr); "" }, error = conditionMessage)
+  if (!grepl(text, message_text, fixed = TRUE)) {
+    stop("Expected an error containing '", text, "', got: '", message_text, "'")
+  }
+}
+expect_error_text(run_release(normalization_factors = release_factors, filter_low_expression = TRUE),
+                  "set filter_low_expression = FALSE")
+expect_error_text(run_release(normalization_factors = release_factors[-1L, ]), "no entry for sample(s): R1")
+unkeyed <- release_factors; names(unkeyed)[names(unkeyed) == "Sample"] <- "id"
+expect_error_text(run_release(normalization_factors = unkeyed), "normalization_factors is missing column(s): Sample")
+bad_library <- release_factors; bad_library$library_size[3L] <- bad_library$library_size[3L] + 1000
+expect_error_text(run_release(normalization_factors = bad_library), "differs from the count column sum")
+expect_error_text(run_release(normalization_factors = release_factors, normalization_method = "TMM + Quantile"),
+                  "only be used with normalization_method = 'TMM'")
+
+# --- Blocked paired design ------------------------------------------------------
+blocked <- run_release(normalization_factors = release_factors, donor_variable_column = "Donor",
+                       paired_design = "blocked")
+# Reference: the classical paired model ~ donor + group, contrast as a coefficient.
+subset_meta <- release_metadata[match(subset_samples, release_metadata$Sample), ]
+reference_design <- stats::model.matrix(~ factor(subset_meta$Donor) + factor(subset_meta$Condition, levels = c("A", "B")))
+reference_dge <- suppressWarnings(edgeR::DGEList(release_counts[, subset_samples],
+  lib.size = release_factors$library_size[match(subset_samples, release_samples)],
+  norm.factors = release_factors$tmm_factor[match(subset_samples, release_samples)]))
+reference_fit <- limma::eBayes(limma::lmFit(
+  limma::voom(reference_dge, reference_design, normalize.method = "none", span = 0.5, adaptive.span = FALSE),
+  reference_design))
+reference_table <- limma::topTable(reference_fit, coef = ncol(reference_design), number = Inf, sort.by = "none")
+stopifnot(
+  identical(attr(blocked, "omix_deg_run")$model_type, "paired_blocked"),
+  identical(attr(blocked, "omix_deg_run")$paired_design, "blocked"),
+  is.null(attr(blocked, "omix_deg_run")$consensus_correlation),
+  isTRUE(all.equal(blocked[["B-A_logFC"]], reference_table$logFC, tolerance = 1e-10)),
+  isTRUE(all.equal(blocked[["B-A_tstat"]], reference_table$t, tolerance = 1e-10)),
+  isTRUE(all.equal(blocked[["B-A_adjpval"]], reference_table$adj.P.Val, tolerance = 1e-10)),
+  identical(attr(blocked, "omix_deg_run")$contrast_estimation, "refit_per_contrast"),
+  identical(attr(with_factors, "omix_deg_run")$contrast_estimation, "contrasts_fit")
+)
+expect_error_text(run_release(normalization_factors = release_factors, paired_design = "blocked"),
+                  "requires donor_variable_column")
+
+# --- Numeric covariates ----------------------------------------------------------
+numeric_cov <- run_release(normalization_factors = release_factors, covariate_columns = "Integrity",
+                           numeric_covariate_columns = "Integrity")
+factor_cov <- run_release(normalization_factors = release_factors, covariate_columns = "Site")
+numeric_design <- stats::model.matrix(~ as.numeric(scale(subset_meta$Integrity)) + factor(subset_meta$Condition, levels = c("A", "B")))
+numeric_reference <- limma::topTable(limma::eBayes(limma::lmFit(
+  limma::voom(reference_dge, numeric_design, normalize.method = "none", span = 0.5, adaptive.span = FALSE),
+  numeric_design)), coef = ncol(numeric_design), number = Inf, sort.by = "none")
+stopifnot(
+  isTRUE(all.equal(numeric_cov[["B-A_tstat"]], numeric_reference$t, tolerance = 1e-10)),
+  identical(attr(numeric_cov, "omix_deg_run")$numeric_covariates, "Integrity"),
+  !isTRUE(all.equal(numeric_cov[["B-A_tstat"]], with_factors[["B-A_tstat"]])),
+  identical(attr(factor_cov, "omix_deg_run")$modeled_covariates, "Site")
+)
+expect_error_text(run_release(normalization_factors = release_factors, numeric_covariate_columns = "Integrity"),
+                  "must also be listed in covariate_columns")
+expect_error_text(run_release(normalization_factors = release_factors, covariate_columns = "Site",
+                              numeric_covariate_columns = "Site"), "contains non-numeric values")
+# A donor-level covariate is confounded with a blocked donor term.
+release_metadata$DonorAge <- c(50, 61, 47, 58, 66, 53)[as.integer(sub("D", "", release_metadata$Donor))]
+expect_error_text(run_release(normalization_factors = release_factors, donor_variable_column = "Donor",
+                              paired_design = "blocked", covariate_columns = "DonorAge",
+                              numeric_covariate_columns = "DonorAge"),
+                  "cannot be used with a blocked paired design")
+
+# The new options are raw-count only.
+expect_error_text(omix_deg_analysis(
+  Dataset = paired_continuous_dataset, Metadata_Table = paired_metadata, sample_names_column = "Sample",
+  samples_to_include = paired_metadata$Sample, gene_names_column = "Gene",
+  contrast_variable_columns = "Condition", contrasts = "B-A", analysis_mode = "sct_mean_expression",
+  normalization_factors = release_factors), "apply only to analysis_mode = 'raw_counts'")
+
+message("OMIX DEG released-normalization, blocked-pairing, and numeric-covariate tests passed")
 message("OMIX DEG raw-count, Harmony-mean, and SCTransform-mean model tests passed")
