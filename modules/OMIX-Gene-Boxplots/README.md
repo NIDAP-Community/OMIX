@@ -178,18 +178,18 @@ machine-readable input, parameter, and output contract.
 **Deployment repository:**
 [OMIX-Gene-Boxplots](https://github.com/NIDAP-Community/OMIX-Gene-Boxplots)
 
-## Donor-paired tumor/normal comparisons (1.1.0)
+## Donor-paired comparisons (2.0.0)
 
-For TCGA primary tumors versus solid-tissue normals, explicitly request
-`statistics_mode=within_plot` and `donor_matching=required`. Metadata needs
-`donor_id`, `project_id`, and text `sample_type_code` (`01`/`11`) alongside
-the sample and category columns. Supply exactly two categories in the desired
-display/contrast order. The first policy supports one project only; it does
-not generalize these tissue codes to other datasets or repeated visits.
+For any two matched groups, such as before/after treatment or tumor/normal,
+request `statistics_mode=within_plot` and `donor_matching=required`. Metadata
+needs `donor_id` alongside the sample and category columns. Supply exactly
+two categories in the desired display/contrast order. If `project_id` is
+present, donors are matched within each project. Matching identifiers must
+be nonempty and cannot be the missing-value sentinel `NA`.
 
 The application requires unique gene/sample identities and finite expression
 for the complete requested gene panel before matching donors. It rejects
-multiple eligible samples per donor/tissue rather than selecting arbitrarily.
+multiple eligible samples per donor/group rather than selecting arbitrarily.
 Unmatched donors and incomplete panels are recorded in the selection audit.
 At least `minimum_samples_per_category` pairs must remain (default three).
 
@@ -227,7 +227,9 @@ computes and returns within-plot statistics.
 Additional matched outputs: `gene_boxplot_donor_pairs.csv`,
 `gene_boxplot_donor_selection_audit.csv`, and
 `gene_boxplot_donor_matching_summary.csv`. The long expression table includes
-donor/project/tissue identity. Selection/QC exclusions before input preparation
+donor/project/group identity and a pair identifier. The pairs table uses
+`group1_sample_id`, `group2_sample_id`, `group1_category`, and
+`group2_category`; these replace the former tumor/normal fields. Selection/QC exclusions before input preparation
 remain the caller's responsibility.
 
 For direct R calls with an output directory, `output_files` includes the

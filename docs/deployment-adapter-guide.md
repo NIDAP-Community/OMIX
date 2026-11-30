@@ -5,6 +5,11 @@ execution environment. It may own an interactive UI, input discovery, output
 layout, and runtime translation. It does not own a second version of the
 scientific method.
 
+Standalone applications and other adapters must preserve the canonical
+module's dataset-independent paired-data capabilities. Dataset-specific
+presets must be explicit and must not prevent users from supplying other
+compatible paired data.
+
 Read the [module contract](module-contract.md),
 [contributor guide](contributor-guide.md), and
 [versioning and release policy](versioning-and-releases.md) before creating or

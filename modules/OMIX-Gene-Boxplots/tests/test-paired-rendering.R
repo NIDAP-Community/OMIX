@@ -154,6 +154,21 @@ stopifnot(isTRUE(all.equal(cli_stats$p_value, adjusted$statistics$p_value, toler
           isTRUE(all.equal(cli_stats$p_adj, adjusted$statistics$p_adj, tolerance = 1e-10)),
           identical(cli_summary$pvalue_type, "adjusted"),
           isTRUE(cli_summary$show_pair_subtitle))
+for (extension in c("csv", "tsv")) for (field in c("donor_id", "project_id")) {
+  invalid_metadata <- metadata
+  invalid_metadata[[field]][c(1, 6)] <- "NA"
+  invalid_path <- file.path(cli_dir, paste0("invalid-", field, ".", extension))
+  if (extension == "csv") utils::write.csv(invalid_metadata, invalid_path, row.names = FALSE, quote = FALSE)
+  else utils::write.table(invalid_metadata, invalid_path, sep = "\t", row.names = FALSE, quote = FALSE)
+  invalid_output <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"),
+    args = c(file.path(module_dir, "scripts", "run_gene_boxplots.R"),
+      "--expression_table", shQuote(cli_expression), "--metadata_table", shQuote(invalid_path),
+      "--genes", "GeneA,GeneB,GeneTiny", "--categories", "Tumor,Normal",
+      "--statistics_mode", "within_plot", "--donor_matching", "required",
+      "--output_dir", shQuote(file.path(cli_dir, "invalid-output"))), stdout = TRUE, stderr = TRUE))
+  stopifnot(!is.null(attr(invalid_output, "status")), attr(invalid_output, "status") != 0L,
+            any(grepl("Missing or invalid matching identity", invalid_output)))
+}
 unlink(cli_dir, recursive = TRUE)
 
 qa_dir <- Sys.getenv("OMIX_PLOT_QA_DIR", unset = "")

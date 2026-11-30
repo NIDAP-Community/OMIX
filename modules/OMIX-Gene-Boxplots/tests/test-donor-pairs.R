@@ -66,8 +66,23 @@ for(i in 1:5) constant[[paste0('T',i)]] <- constant[[paste0('N',i)]]+2
 ct <- run(e=constant,statistical_method='paired-t-test');stopifnot(all(ct$statistics$status=='not_estimable'))
 expect_error(run(m=metadata[,setdiff(names(metadata),'donor_id')]),'requires|requires|Matching requires')
 bad <- metadata;bad$donor_id[1] <- '';expect_error(run(m=bad),'Missing or invalid')
-bad <- metadata;bad$project_id[1] <- '4';expect_error(run(m=bad),'one project')
-bad <- metadata;bad$sample_type_code[1] <- '06';expect_error(run(m=bad),'map uniquely')
+for (field in c('donor_id','project_id')) {
+ for (missing in list(NA_character_, 'NA', ' na ', '')) {
+  bad <- metadata; bad[[field]][1] <- missing; expect_error(run(m=bad),'Missing or invalid')
+ }
+}
+generic <- metadata[,c('Sample','Group','donor_id')]
+generic$Group <- ifelse(generic$Group == 'Tumor', 'Before treatment', 'After treatment')
+generic_result <- omix_gene_boxplots(expression,generic,genes=c('CD8A','STC1'),
+ categories=c('Before treatment','After treatment'),donor_matching='required',
+ statistics_mode='within_plot',image_dpi=50)
+stopifnot(isTRUE(all.equal(generic_result$statistics$p_value,a$statistics$p_value)),
+          all(generic_result$statistics$n_pairs==5))
+multi <- metadata; multi$project_id <- ifelse(multi$donor_id == 'D2', 'cohort2','cohort1')
+multi$donor_id[multi$donor_id == 'D2'] <- 'D1'
+multi_result <- run(m=multi, connect_pairs=TRUE)
+stopifnot(all(multi_result$statistics$n_pairs==5),
+          length(unique(multi_result$data$pair_id))==5)
 bad <- metadata;bad$donor_id[2] <- bad$donor_id[1];expect_error(run(m=bad),'Multiple eligible')
 expect_error(run(e=expression[1,,drop=FALSE]),'genes missing')
 expect_error(run(m=rbind(metadata,metadata[1,])),'Duplicate sample')

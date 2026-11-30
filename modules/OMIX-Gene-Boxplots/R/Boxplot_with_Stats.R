@@ -839,13 +839,13 @@ gene_boxplot_core <- function(
     }
 
     if (isTRUE(connect_donor_pairs)) {
-      donors <- sort(unique(as.character(sub$donor_id)))
+      donors <- sort(unique(as.character(sub$pair_id)))
       offsets <- seq(-jitter_width, jitter_width, length.out = length(donors))
-      sub$pair_plot_x <- as.integer(sub$category) + offsets[match(sub$donor_id, donors)]
+      sub$pair_plot_x <- as.integer(sub$category) + offsets[match(sub$pair_id, donors)]
       gp <- gp +
         ggplot2::geom_line(
           data = sub,
-          ggplot2::aes(x = .data$pair_plot_x, group = .data$donor_id),
+          ggplot2::aes(x = .data$pair_plot_x, group = .data$pair_id),
           color = "grey55", alpha = 0.4, linewidth = 0.35
         ) +
         ggplot2::geom_point(

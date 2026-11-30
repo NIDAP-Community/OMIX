@@ -19,7 +19,7 @@ stopifnot(
 
 schema <- yaml::read_yaml(schema_file)
 stopifnot(
-  identical(schema$interface_version, 1L),
+  identical(schema$interface_version, 2L),
   identical(schema$entrypoint, "scripts/run_gene_boxplots.R")
 )
 

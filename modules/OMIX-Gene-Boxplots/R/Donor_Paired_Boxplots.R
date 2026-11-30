@@ -1,55 +1,55 @@
-# Donor matching policy adapted from multi-correlation-analysis commit 2dc56bf.
-# Versioned TCGA policy; not a generic repeated-measures model.
+# Complete-panel matching of one observation per donor and selected group.
+boxplot_pair_key <- function(project, donor) paste0(nchar(project), ":", project, donor)
 boxplot_select_donor_pairs <- function(counts, metadata, sample_column, category_column,
                                genes, categories, min_samples, output_dir) {
-  required <- c("donor_id", "project_id", "sample_type_code")
-  if (!all(required %in% names(metadata))) stop("Donor matching requires donor_id, project_id and sample_type_code metadata.")
-  if (length(categories) != 2L || any(tolower(categories) == "all") || anyDuplicated(categories))
-    stop("Donor matching requires exactly two explicit tissue categories; pooling is not allowed.")
+  required <- c("donor_id", if ("project_id" %in% names(metadata)) "project_id")
+  if (!"donor_id" %in% names(metadata)) stop("Donor matching requires donor_id metadata.")
+  if (length(categories) != 2L || anyDuplicated(categories))
+    stop("Donor matching requires exactly two distinct explicit categories.")
+  project <- if ("project_id" %in% names(metadata)) as.character(metadata$project_id) else rep("", nrow(metadata))
   audit <- data.frame(sample_id = metadata[[sample_column]], donor_id = as.character(metadata$donor_id),
-    project_id = as.character(metadata$project_id), category = metadata[[category_column]],
-    sample_type_code = as.character(metadata$sample_type_code), reason = "outside_requested_categories")
+    project_id = project, category = metadata[[category_column]], reason = "outside_requested_categories")
   requested <- which(audit$category %in% categories)
   if (!length(requested)) stop("No samples in the requested matching categories.")
   m <- audit[requested, , drop = FALSE]
   for (field in required) {
-    if (anyNA(m[[field]]) || any(!nzchar(trimws(m[[field]]))) || any(grepl("[\t\r\n]", m[[field]])))
+    if (anyNA(m[[field]]) || any(!nzchar(trimws(m[[field]]))) ||
+        any(toupper(trimws(m[[field]])) == "NA") || any(grepl("[\t\r\n]", m[[field]])))
       stop("Missing or invalid matching identity: ", field)
   }
-  if (length(unique(m$project_id)) != 1L) stop("Donor matching requires one project/cohort.")
-  codes <- lapply(categories, function(g) unique(m$sample_type_code[m$category == g]))
-  if (any(lengths(codes) != 1L) || !setequal(unlist(codes), c("01", "11")))
-    stop("Matching categories must map uniquely to primary tumor (01) and solid-tissue normal (11).")
+  m$pair_key <- boxplot_pair_key(m$project_id, m$donor_id)
   # Eligibility precedes intersection. Keep a common complete panel in both tissues.
   expression <- as.matrix(counts[genes, m$sample_id, drop = FALSE])
   complete <- colSums(!is.finite(expression)) == 0L
   audit$reason[requested] <- ifelse(complete, "unmatched_donor", "incomplete_requested_gene_panel")
   eligible <- m[complete, , drop = FALSE]
-  if (anyDuplicated(eligible[, c("donor_id", "sample_type_code")]))
-    stop("Multiple eligible samples per donor/tissue: supply a documented sample-selection policy before matching.")
-  tumor <- eligible[eligible$sample_type_code == "01", , drop = FALSE]
-  normal <- eligible[eligible$sample_type_code == "11", , drop = FALSE]
-  donors <- sort(intersect(tumor$donor_id, normal$donor_id))
-  tumor <- tumor[match(donors, tumor$donor_id), , drop = FALSE]
-  normal <- normal[match(donors, normal$donor_id), , drop = FALSE]
-  pairs <- data.frame(project_id = tumor$project_id, donor_id = donors,
-    tumor_sample_id = tumor$sample_id, normal_sample_id = normal$sample_id,
-    tumor_category = tumor$category, normal_category = normal$category)
-  selected <- c(pairs$tumor_sample_id, pairs$normal_sample_id)
+  if (anyDuplicated(eligible[, c("pair_key", "category")]))
+    stop("Multiple eligible samples per donor/group: supply a documented sample-selection policy before matching.")
+  first <- eligible[eligible$category == categories[1], , drop = FALSE]
+  second <- eligible[eligible$category == categories[2], , drop = FALSE]
+  donors <- sort(intersect(first$pair_key, second$pair_key))
+  first <- first[match(donors, first$pair_key), , drop = FALSE]
+  second <- second[match(donors, second$pair_key), , drop = FALSE]
+  pairs <- data.frame(project_id = first$project_id, donor_id = first$donor_id,
+    group1_sample_id = first$sample_id, group2_sample_id = second$sample_id,
+    group1_category = first$category, group2_category = second$category)
+  selected <- c(pairs$group1_sample_id, pairs$group2_sample_id)
   audit$reason[audit$sample_id %in% selected] <- "selected"
   write <- function(x, file) utils::write.csv(x, file.path(output_dir, file), row.names = FALSE)
   write(pairs, "gene_boxplot_donor_pairs.csv")
   write(audit, "gene_boxplot_donor_selection_audit.csv")
   summary <- do.call(rbind, lapply(categories, function(g) data.frame(
-    category = g, donor_matching = "required", policy = "tcga_primary_solid_normal_complete_panel_v1",
+    category = g, donor_matching = "required", policy = "two_group_complete_panel_v1",
     candidate_samples = sum(m$category == g), eligible_samples = sum(eligible$category == g),
     selected_samples = sum(audit$category == g & audit$reason == "selected"), matched_donors = length(donors),
     unmatched_samples = sum(audit$category == g & audit$reason == "unmatched_donor"),
     incomplete_panel_samples = sum(audit$category == g & audit$reason == "incomplete_requested_gene_panel"),
-    duplicate_policy = "error_on_multiple_eligible_samples", inference = "matched_two_tissue_expression_comparison")))
+    duplicate_policy = "error_on_multiple_eligible_samples", inference = "matched_two_group_expression_comparison")))
   write(summary, "gene_boxplot_donor_matching_summary.csv")
   if (length(donors) < min_samples) stop("Too few complete donor pairs; unmatched analysis is not substituted.")
-  metadata[metadata[[sample_column]] %in% selected, , drop = FALSE]
+  result <- metadata[metadata[[sample_column]] %in% selected, , drop = FALSE]
+  result$.pair_key <- boxplot_pair_key(if ("project_id" %in% names(result)) as.character(result$project_id) else "", as.character(result$donor_id))
+  result
 }
 
 omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
@@ -64,8 +64,8 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
   if (!p_adjust_method %in% stats::p.adjust.methods) stop("Invalid p_adjust_method")
   if (length(minimum_samples) != 1L || !is.finite(minimum_samples) || minimum_samples < 2 || minimum_samples != as.integer(minimum_samples))
     stop("minimum_samples_per_category must be an integer >= 2")
-  if (!all(c(sample_column, category_column, "donor_id", "project_id", "sample_type_code") %in% names(metadata)))
-    stop("Matching requires sample, category, donor_id, project_id and sample_type_code metadata")
+  if (!all(c(sample_column, category_column, "donor_id") %in% names(metadata)))
+    stop("Matching requires sample, category and donor_id metadata")
   for (field in c(sample_column, category_column)) {
     if (anyNA(metadata[[field]]) || any(!nzchar(trimws(as.character(metadata[[field]]))))) stop("Missing sample/category identity")
     metadata[[field]] <- as.character(metadata[[field]])
@@ -88,15 +88,16 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
   if (!persistent) on.exit(unlink(out, recursive = TRUE), add = TRUE)
   selected <- boxplot_select_donor_pairs(counts, metadata, sample_column, category_column,
     genes, categories, minimum_samples, out)
-  donors <- sort(unique(as.character(selected$donor_id)))
+  donors <- sort(unique(selected$.pair_key))
   first <- selected[selected[[category_column]] == categories[1], , drop = FALSE]
   second <- selected[selected[[category_column]] == categories[2], , drop = FALSE]
-  first <- first[match(donors, first$donor_id), , drop = FALSE]
-  second <- second[match(donors, second$donor_id), , drop = FALSE]
+  first <- first[match(donors, first$.pair_key), , drop = FALSE]
+  second <- second[match(donors, second$.pair_key), , drop = FALSE]
   long <- do.call(rbind, lapply(genes, function(g) data.frame(
     gene = g, sample = c(first[[sample_column]], second[[sample_column]]),
-    donor_id = rep(donors, 2), project_id = rep(as.character(first$project_id), 2),
-    sample_type_code = c(first$sample_type_code, second$sample_type_code),
+    donor_id = rep(as.character(first$donor_id), 2),
+    project_id = rep(if ("project_id" %in% names(first)) as.character(first$project_id) else rep("", length(donors)), 2),
+    pair_id = rep(donors, 2),
     category = rep(categories, each = length(donors)),
     value = as.numeric(counts[g, c(first[[sample_column]], second[[sample_column]])]),
     stringsAsFactors = FALSE)))
@@ -184,7 +185,7 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
   utils::write.csv(statistics,file.path(out,"gene_boxplot_statistics.csv"),row.names=FALSE)
   utils::write.csv(long,file.path(out,"gene_boxplot_expression_long.csv"),row.names=FALSE)
   utils::write.csv(data.frame(statistics_mode=statistics_mode, donor_matching="required",
-    matching_policy="tcga_primary_solid_normal_complete_panel_v1", statistical_method=if(statistics_mode=="none") "none" else method,
+    matching_policy="two_group_complete_panel_v1", statistical_method=if(statistics_mode=="none") "none" else method,
     duplicate_aggregation="error", genes_plotted=length(genes),samples_included=2*length(donors),
     matched_donors=length(donors),categories=paste(categories,collapse=","),connect_pairs=connect_pairs,
     show_pair_subtitle=show_pair_subtitle, pvalue_type=pvalue_type),

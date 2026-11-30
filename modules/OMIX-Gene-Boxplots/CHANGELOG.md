@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 (development)
+
+- Match two explicitly selected categories by donor across general datasets,
+  optionally within project, rather than requiring TCGA tissue codes. Reject
+  missing matching identifiers, including literal `NA`.
+- Rename paired-table sample/category columns to group1/group2 and add pair_id
+  to the long table; this changes the paired output contract (interface 2).
+
 ## 1.1.0 (development)
 
 - Use the same thinner significance bars and more legible p-value labels by
