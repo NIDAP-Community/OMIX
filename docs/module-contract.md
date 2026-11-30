@@ -16,6 +16,12 @@ modules/<module-name>/
 `-- CHANGELOG.md           Module release history
 ```
 
+Reusable paired-data capabilities must not require identifiers or condition
+codes from a particular dataset when the same method applies more broadly.
+Use explicit donor and group metadata, and document any dataset-specific
+policy as an opt-in constraint. Validate matching identities and reject
+ambiguous observations rather than silently choosing a sample.
+
 Its `module.yml` must declare both a semantic module `version` (for the
 scientific capability) and a positive integer `interface_version` (for its
 public table, parameter, and CLI contract). The two versions change for

@@ -1,4 +1,4 @@
-interface_version: 1
+interface_version: 2
 entrypoint: scripts/run_gene_boxplots.R
 control_classifications:
   public: User-settable controls for ordinary Gene Boxplots runs.
@@ -74,7 +74,7 @@ parameters:
     type: string
     default: none
     allowed: [none, required]
-    description: required uses one-project TCGA primary/solid-normal complete-panel donor matching; needs donor_id, project_id, sample_type_code metadata.
+    description: required pairs the two selected categories by donor_id and optional project_id, with one complete-panel observation per donor and category.
   connect_pairs:
     classification: public
     type: string
@@ -192,6 +192,9 @@ outputs:
 
 paired_output_contract:
   enabled_when: donor_matching == required
+  matching_identity: donor_id plus project_id when present
+  pairs_columns: [project_id, donor_id, group1_sample_id, group2_sample_id, group1_category, group2_category]
+  expression_identity_columns: [donor_id, project_id, pair_id]
   tables:
     - gene_boxplot_donor_pairs.csv
     - gene_boxplot_donor_selection_audit.csv
