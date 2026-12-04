@@ -8,6 +8,7 @@
     "Rscript modules/OMIX-Gene-Boxplots/tests/test-omix-gene-boxplots.R",
     "Rscript modules/OMIX-Gene-Boxplots/tests/test-donor-pairs.R",
     "OMIX_PLOT_QA_DIR=/artifacts/visual-qa Rscript modules/OMIX-Gene-Boxplots/tests/test-paired-rendering.R",
+    "OMIX_PLOT_QA_DIR=/artifacts/figure-editing Rscript modules/OMIX-Gene-Boxplots/tests/test-figure-editing.R",
     "Rscript tests/test-monorepo-layout.R"
   ],
   "fixture_command": "Rscript modules/OMIX-Gene-Boxplots/scripts/run_gene_boxplots.R --expression_table=/workspace/modules/OMIX-Gene-Boxplots/tests/fixtures/paired-expression.tsv --metadata_table=/workspace/modules/OMIX-Gene-Boxplots/tests/fixtures/paired-metadata.tsv --genes=GeneA,GeneB --categories=Tumor,Normal --statistics_mode=within_plot --donor_matching=required --statistical_method=paired-t-test --pvalue_type=adjusted --connect_pairs=true --show_pair_subtitle=true --image_dpi=60 --output_dir=/artifacts",
@@ -27,10 +28,16 @@
     "visual-qa/paired-long-title.png",
     "visual-qa/paired-connected.png",
     "visual-qa/unpaired-style.png",
-    "visual-qa/paired-significance.png"
+    "visual-qa/paired-significance.png",
+    "figure-editing/initial/figure_bundle/manifest.json",
+    "figure-editing/updated/gene_boxplots/001_GeneA.png",
+    "figure-editing/pdf/gene_boxplots/001_GeneA.pdf",
+    "figure-editing/svg/gene_boxplots/001_GeneA.svg",
+    "figure-editing/tiff/gene_boxplots/001_GeneA.tiff"
   ],
   "known_result_evidence": [
     "tests/test-donor-pairs.R compares paired t and Wilcoxon results, donor selection and exclusion audits to direct references.",
-    "tests/test-paired-rendering.R compares paired and unpaired visual grammar, selected annotations, matching point/line coordinates and title wrapping."
+    "tests/test-paired-rendering.R compares paired and unpaired visual grammar, selected annotations, matching point/line coordinates and title wrapping.",
+    "tests/test-figure-editing.R verifies immutable results, scoped partial updates, stable point positions, publication exports and fresh-process CLI rendering."
   ]
 }

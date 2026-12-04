@@ -11,6 +11,7 @@ if (is.null(.omix_gene_boxplots_file) || !nzchar(.omix_gene_boxplots_file)) {
 .omix_gene_boxplots_dir <- dirname(normalizePath(.omix_gene_boxplots_file, mustWork = TRUE))
 source(file.path(.omix_gene_boxplots_dir, "Boxplot_with_Stats.R"))
 source(file.path(.omix_gene_boxplots_dir, "Donor_Paired_Boxplots.R"))
+source(file.path(.omix_gene_boxplots_dir, "Figure_Rendering.R"))
 rm(.omix_gene_boxplots_file, .omix_gene_boxplots_dir)
 
 omix_parse_csv_values <- function(value) {
@@ -191,11 +192,22 @@ omix_gene_boxplots <- function(
     donor_matching = c("none", "required"),
     connect_pairs = FALSE,
     show_pair_subtitle = FALSE,
+    save_figure_bundle = FALSE,
+    figure_settings = NULL,
     ...) {
   omix_validate_table(expression_table, "expression_table")
   omix_validate_table(sample_metadata, "sample_metadata")
   duplicate_aggregation_supplied <- !missing(duplicate_aggregation)
   extra_arguments <- list(...)
+  if (!is.logical(save_figure_bundle) || length(save_figure_bundle) != 1L || is.na(save_figure_bundle))
+    stop("save_figure_bundle must be one Boolean")
+  editing <- save_figure_bundle || !is.null(figure_settings)
+  if (editing) {
+    if (is.null(output_dir) || !nzchar(output_dir)) stop("Figure editing requires output_dir")
+    if (dir.exists(output_dir) && length(list.files(output_dir, all.files = TRUE, no.. = TRUE)))
+      stop("Choose a new, empty output directory for each figure version")
+    figure_settings <- omix_read_figure_settings(figure_settings)
+  }
   if ("sum_duplicates" %in% names(extra_arguments)) {
     legacy_sum_duplicates <- extra_arguments$sum_duplicates
     extra_arguments$sum_duplicates <- NULL
@@ -225,13 +237,20 @@ omix_gene_boxplots <- function(
   if (!is.logical(show_pair_subtitle) || length(show_pair_subtitle) != 1L || is.na(show_pair_subtitle))
     stop("show_pair_subtitle must be one Boolean")
   if (statistical_method == "auto") statistical_method <- if (donor_matching == "required") "paired-wilcoxon" else "anova"
+  analysis_settings <- list(statistics_mode = statistics_mode,
+    statistical_method = if (statistics_mode == "precomputed_deg") "precomputed_deg" else statistical_method,
+    donor_matching = donor_matching, pvalue_type = pvalue_type,
+    p_adjust_method = if (statistics_mode == "precomputed_deg") "upstream" else p_adjust_method)
   if (donor_matching == "required") {
-    return(omix_donor_paired_boxplots(expression_table, sample_metadata, genes,
+    result <- omix_donor_paired_boxplots(expression_table, sample_metadata, genes,
       gene_column, sample_column, category_column, categories, statistics_mode,
       statistical_method, p_adjust_method, pvalue_type, minimum_samples_per_category,
       plot_type, title, y_axis_label, colors, connect_pairs, output_dir,
       image_width, image_height, image_dpi, show_pair_subtitle = show_pair_subtitle,
-      renderer_overrides = extra_arguments))
+      renderer_overrides = extra_arguments, export_png = !editing)
+    if (editing) result <- omix_finish_figures(result, output_dir, figure_settings,
+      image_width, image_height, image_dpi, analysis_settings)
+    return(result)
   }
   if (show_pair_subtitle) stop("Pair subtitle requires donor_matching=required")
   if (connect_pairs || startsWith(statistical_method, "paired-"))
@@ -257,7 +276,7 @@ omix_gene_boxplots <- function(
     plot_type = legacy_plot_type,
     title = title,
     y_axis_title = y_axis_label,
-    export_plot_dir = plot_directory,
+    export_plot_dir = if (editing) NULL else plot_directory,
     export_plot_width = image_width,
     export_plot_height = image_height,
     export_plot_dpi = image_dpi,
@@ -307,7 +326,7 @@ omix_gene_boxplots <- function(
     statistics_mode,
     duplicate_aggregation
   )
-  invisible(list(
+  result <- list(
     data = legacy_result$data,
     statistics = legacy_result$stats,
     letters = legacy_result$letters,
@@ -316,5 +335,8 @@ omix_gene_boxplots <- function(
     categories = legacy_result$valid_categories,
     duplicate_aggregation = duplicate_aggregation,
     legacy_result = legacy_result
-  ))
+  )
+  if (editing) result <- omix_finish_figures(result, output_dir, figure_settings,
+    image_width, image_height, image_dpi, analysis_settings)
+  invisible(result)
 }

@@ -58,7 +58,9 @@ option_list <- list(
   make_option("--output_dir", type = "character", default = "results"),
   make_option("--image_width", type = "double", default = 6),
   make_option("--image_height", type = "double", default = 5),
-  make_option("--image_dpi", type = "integer", default = 300L)
+  make_option("--image_dpi", type = "integer", default = 300L),
+  make_option("--save_figure_bundle", type = "character", default = "false", help = "true or false; save inputs for later aesthetic edits"),
+  make_option("--figure_settings", type = "character", default = "", help = "Optional figure-settings JSON; enables a saved figure bundle")
 )
 parser <- OptionParser(
   usage = "Usage: %prog --expression_table PATH --metadata_table PATH --genes GENE1,GENE2 [options]",
@@ -91,6 +93,7 @@ if (identical(opt$statistics_mode, "precomputed_deg") && is.null(deg_table)) {
 
 if (!tolower(opt$connect_pairs) %in% c("true", "false")) stop("connect_pairs must be true or false")
 if (!tolower(opt$show_pair_subtitle) %in% c("true", "false")) stop("show_pair_subtitle must be true or false")
+if (!tolower(opt$save_figure_bundle) %in% c("true", "false")) stop("save_figure_bundle must be true or false")
 result <- omix_gene_boxplots(
   expression_table = expression_table,
   sample_metadata = metadata_table,
@@ -117,7 +120,9 @@ result <- omix_gene_boxplots(
   output_dir = opt$output_dir,
   image_width = opt$image_width,
   image_height = opt$image_height,
-  image_dpi = opt$image_dpi
+  image_dpi = opt$image_dpi,
+  save_figure_bundle = tolower(opt$save_figure_bundle) == "true",
+  figure_settings = if (nzchar(opt$figure_settings)) opt$figure_settings else NULL
 )
 message(
   "Saved ", length(result$plots), " gene boxplot(s) and ",

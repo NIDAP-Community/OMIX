@@ -748,6 +748,10 @@ gene_boxplot_core <- function(
   title_wrap_width = NULL,
   draw_on_device = TRUE
 ) {
+  # Preserve resolved plotting inputs for opt-in rendering without refitting.
+  render_context <- mget(names(formals(gene_boxplot_core)), envir = environment())
+  render_context$return_full <- TRUE
+  render_context$draw_on_device <- FALSE
   if (is.null(stats_all)) {
     stats_all <- tibble::tibble()
   }
@@ -1132,6 +1136,7 @@ gene_boxplot_core <- function(
   names(plots) <- unique(df_long$gene)
 
   out <- list(
+    render_context = render_context,
     data = df_long,
     stats = stats_all,
     letters = letters_all,

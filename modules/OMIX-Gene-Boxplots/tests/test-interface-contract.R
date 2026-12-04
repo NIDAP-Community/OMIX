@@ -137,6 +137,7 @@ expected_allowed <- list(
   donor_matching = c("none", "required"),
   connect_pairs = c("true", "false"),
   show_pair_subtitle = c("true", "false"),
+  save_figure_bundle = c("true", "false"),
   p_adjust_method = c(
     "BH", "none", "bonferroni", "holm", "fdr", "hochberg", "hommel", "BY"
   ),

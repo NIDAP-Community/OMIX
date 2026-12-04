@@ -1,0 +1,299 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "global": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "font_family": {
+          "type": "string",
+          "enum": ["sans", "serif", "mono"],
+          "description": "Portable font family; the concrete font depends on the runtime."
+        },
+        "x_axis_text_size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "y_axis_text_size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "x_axis_title_size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "y_axis_title_size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "title_size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "legend_text_size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "legend_title_size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "annotation_text_size": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Legacy renderer size: pairwise labels use 0.5 times this value in mm; compact letters use 0.8 times this value in mm."
+        },
+        "annotation_line_width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "title": {
+          "type": "string"
+        },
+        "x_axis_title": {
+          "type": "string"
+        },
+        "y_axis_title": {
+          "type": "string"
+        },
+        "legend_title": {
+          "type": "string"
+        },
+        "title_face": {
+          "type": "string",
+          "enum": ["plain", "bold", "italic", "bold.italic"]
+        },
+        "legend_position": {
+          "type": "string",
+          "enum": ["right", "left", "top", "bottom", "none"]
+        },
+        "show_x_axis_text": {
+          "type": "boolean"
+        },
+        "show_y_axis_text": {
+          "type": "boolean"
+        },
+        "add_annotations": {
+          "type": "boolean"
+        },
+        "dot_size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "plot_width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "jitter_width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "jitter_height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "connect_pairs": {
+          "type": "boolean"
+        },
+        "point_alpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "donor_line_alpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "donor_line_width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "x_axis_text_angle": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "group_colors": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Partial map keyed by original group identities, preserving unmentioned colors."
+        },
+        "image_width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Image dimension in inches."
+        },
+        "image_height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Image dimension in inches."
+        },
+        "image_dpi": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "image_format": {
+          "type": "string",
+          "enum": ["png", "pdf", "svg", "tiff"]
+        }
+      }
+    },
+    "genes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "font_family": {
+            "type": "string",
+            "enum": ["sans", "serif", "mono"],
+            "description": "Portable font family; the concrete font depends on the runtime."
+          },
+          "x_axis_text_size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "y_axis_text_size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "x_axis_title_size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "y_axis_title_size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "title_size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "legend_text_size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "legend_title_size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "annotation_text_size": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Legacy renderer size: pairwise labels use 0.5 times this value in mm; compact letters use 0.8 times this value in mm."
+          },
+          "annotation_line_width": {
+            "type": "number",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "x_axis_title": {
+            "type": "string"
+          },
+          "y_axis_title": {
+            "type": "string"
+          },
+          "legend_title": {
+            "type": "string"
+          },
+          "title_face": {
+            "type": "string",
+            "enum": ["plain", "bold", "italic", "bold.italic"]
+          },
+          "legend_position": {
+            "type": "string",
+            "enum": ["right", "left", "top", "bottom", "none"]
+          },
+          "show_x_axis_text": {
+            "type": "boolean"
+          },
+          "show_y_axis_text": {
+            "type": "boolean"
+          },
+          "add_annotations": {
+            "type": "boolean"
+          },
+          "dot_size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "plot_width": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "jitter_width": {
+            "type": "number",
+            "minimum": 0
+          },
+          "jitter_height": {
+            "type": "number",
+            "minimum": 0
+          },
+          "connect_pairs": {
+            "type": "boolean"
+          },
+          "point_alpha": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "donor_line_alpha": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "donor_line_width": {
+            "type": "number",
+            "minimum": 0
+          },
+          "x_axis_text_angle": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "group_colors": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Partial map keyed by original group identities, preserving unmentioned colors."
+          },
+          "image_width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Image dimension in inches."
+          },
+          "image_height": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Image dimension in inches."
+          },
+          "image_dpi": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "image_format": {
+            "type": "string",
+            "enum": ["png", "pdf", "svg", "tiff"]
+          }
+        }
+      }
+    }
+  }
+}
