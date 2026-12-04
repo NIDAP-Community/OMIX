@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 (development)
+
+- Add opt-in, versioned figure bundles and a render-only CLI for aesthetic
+  updates from recorded plotting inputs and statistical results. Partial
+  updates apply to all genes or named genes and retain previous settings.
+- Expose portable font families, separate axis/title/legend sizes, named group
+  colors, point and donor-line styling, annotations, and PNG/PDF/SVG/TIFF
+  export through a validated JSON settings contract.
+- Record effective settings, renderer checksums, R/ggplot2 versions, immutable
+  plotting context and parent version. Use deterministic jitter in this opt-in
+  workflow and wrap titles to the requested image width.
+- Preserve existing calls, scientific defaults and table outputs (interface 2).
+
 ## 2.0.0 (development)
 
 - Match two explicitly selected categories by donor across general datasets,

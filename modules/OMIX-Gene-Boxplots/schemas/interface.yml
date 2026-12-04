@@ -162,6 +162,17 @@ parameters:
     type: integer
     default: 300
     units: dots_per_inch
+  save_figure_bundle:
+    classification: public
+    type: string
+    default: "false"
+    allowed: ["true", "false"]
+    description: Save immutable plotting inputs and results plus effective settings for later figure edits. Requires a new empty output directory.
+  figure_settings:
+    classification: public
+    type: path
+    default: ""
+    description: Optional JSON aesthetic settings; enables saving a figure bundle. See figure-settings.schema.json.
 internal_controls:
   deg_gene_column:
     classification: internal
@@ -189,6 +200,23 @@ outputs:
     path: gene_boxplot_run_summary.csv
     format: csv
     description: Effective statistics mode, duplicate aggregation, plotted-gene count, sample count, and retained categories.
+  figure_bundle:
+    path: figure_bundle/
+    required_when: save_figure_bundle == true or figure_settings supplied
+    description: Immutable rendering context, effective settings and provenance manifest for render-only edits.
+
+figure_editing_contract:
+  entrypoint: scripts/render_gene_boxplots.R
+  settings_schema: schemas/figure-settings.schema.json
+  settings_version: 1
+  inputs:
+    bundle_dir: Existing figure_bundle directory.
+    settings: Optional partial settings JSON; unspecified values retain previous settings.
+    output_dir: New empty directory for each figure version.
+  discovery: --describe_settings prints the settings JSON schema without running an analysis.
+  scope: Global settings apply to every gene, followed by named gene overrides.
+  statistics: Recorded results and selected annotation values are reused; matching and statistical fitting never run.
+  exports: [png, pdf, svg, tiff]
 
 paired_output_contract:
   enabled_when: donor_matching == required

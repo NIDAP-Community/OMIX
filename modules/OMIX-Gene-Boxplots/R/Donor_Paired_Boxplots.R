@@ -56,7 +56,7 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
     gene_column, sample_column, category_column, categories, statistics_mode,
     method, p_adjust_method, pvalue_type, minimum_samples, plot_type, title,
     y_axis_label, colors, connect_pairs, output_dir, image_width, image_height, image_dpi,
-    show_pair_subtitle = FALSE, renderer_overrides = list()) {
+    show_pair_subtitle = FALSE, renderer_overrides = list(), export_png = TRUE) {
   if (!method %in% c("paired-wilcoxon", "paired-t-test"))
     stop("Donor-matched mode requires paired-wilcoxon or paired-t-test; independent tests are not substituted")
   if (!statistics_mode %in% c("within_plot", "none"))
@@ -176,8 +176,9 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
   render_args$title <- title
   render_args$y_axis_title <- y_axis_label
   render_args$return_full <- TRUE
-  plots <- do.call(gene_boxplot_core, render_args)$plots
-  if (persistent) {
+  rendered <- do.call(gene_boxplot_core, render_args)
+  plots <- rendered$plots
+  if (persistent && export_png) {
     dir.create(file.path(out,"gene_boxplots"), showWarnings = FALSE)
     filenames <- paste0(sprintf("%03d", seq_along(genes)), "_", omix_safe_filename(genes), ".png")
     for (i in seq_along(plots)) ggplot2::ggsave(file.path(out,"gene_boxplots",filenames[i]), plots[[i]], width=image_width, height=image_height, dpi=image_dpi)
@@ -201,5 +202,6 @@ omix_donor_paired_boxplots <- function(expression_table, metadata, genes,
     donor_matching_summary = file.path(out, "gene_boxplot_donor_matching_summary.csv")
   ) else list()
   invisible(list(data=long,statistics=statistics,plots=plots,categories=categories,
+    render_context=rendered$render_context,
     output_files=output_files,donor_matching="required"))
 }

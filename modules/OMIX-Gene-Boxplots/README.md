@@ -138,6 +138,98 @@ bar and italic p-value label defaults. The direct R interface also supports
 `annotation_line_width` and `annotation_text_size` overrides when automatic
 font scaling is disabled.
 
+## Edit a figure after analysis
+
+Enable `--save_figure_bundle true` on the initial command to save the plotted
+data, selected annotation values, analysis results and resolved aesthetic
+settings. This is optional; existing commands retain their defaults. Choose a
+new, empty output directory when saving a bundle.
+
+Create an aesthetic-update file such as `figure-update.json`:
+
+```json
+{
+  "schema_version": 1,
+  "global": {
+    "font_family": "serif",
+    "x_axis_text_size": 12,
+    "y_axis_text_size": 12,
+    "group_colors": {"Tumor": "#D55E00", "Normal": "#0072B2"},
+    "image_format": "pdf"
+  },
+  "genes": {"ESR1": {"title_size": 15, "legend_position": "bottom"}}
+}
+```
+
+Use group identities from the data and gene names present in the saved bundle.
+Global changes apply to every gene; named gene changes then take precedence.
+Only supply the settings being changed. A partial color map keeps the other
+groups' colors. Unspecified settings retain their values from the previous
+figure version.
+
+```bash
+Rscript "$OMIX_ROOT/modules/OMIX-Gene-Boxplots/scripts/render_gene_boxplots.R" \
+  --bundle_dir results/gene-boxplots/figure_bundle \
+  --settings figure-update.json \
+  --output_dir results/gene-boxplots-v2
+```
+
+The new directory contains indexed plots such as `gene_boxplots/001_ESR1.pdf`
+and its own `figure_bundle/`. Use that new bundle for the next edit. Keep old
+directories to view or revert to earlier versions. `--figure_settings PATH`
+on the initial analysis command applies settings immediately and also enables
+bundle saving. Direct R callers can supply the same document as a named list
+to `omix_gene_boxplots(figure_settings = ...)`, then call
+`omix_render_gene_boxplots(bundle_dir, output_dir, settings = ...)`.
+
+### Available figure controls
+
+| Controls | Values and behavior |
+| --- | --- |
+| `font_family` | `sans`, `serif`, or `mono`, across axes, titles, legend and annotation text. Default `sans`; the runtime determines the concrete font. |
+| `x_axis_text_size`, `y_axis_text_size`, `x_axis_title_size`, `y_axis_title_size`, `title_size`, `legend_text_size`, `legend_title_size` | Positive font sizes in points. Initial values come from the resolved canonical renderer, including any initial automatic scaling. Explicit edits take precedence. |
+| `title`, `x_axis_title`, `y_axis_title`, `legend_title`, `title_face` | Text overrides; `auto` retains the renderer's automatic title/axis/legend behavior. Title face: `plain`, `bold`, `italic`, `bold.italic`. Long titles wrap to the image width. |
+| `x_axis_text_angle`, `show_x_axis_text`, `show_y_axis_text` | Angle between -180 and 180 degrees (default 45), and Boolean label visibility. |
+| `legend_position`, `group_colors` | `right`, `left`, `top`, `bottom`, `none`; named group-to-color map accepting R colors or hex strings. Initial palette and legend come from the canonical renderer. |
+| `dot_size`, `plot_width`, `point_alpha` | Positive point size in mm and box/violin width in category units; opacity from 0 to 1 (default 1). |
+| `jitter_width`, `jitter_height` | Nonnegative offsets in category and expression units. The opt-in workflow uses seed 1 so unrelated aesthetic edits retain point positions. |
+| `connect_pairs`, `donor_line_width`, `donor_line_alpha` | Boolean connecting lines for recorded pairs, nonnegative linewidth in mm (default 0.35), opacity 0–1 (default 0.4). Connected points always retain their measured y-values. |
+| `add_annotations`, `annotation_text_size`, `annotation_line_width` | Show/hide recorded results; positive legacy annotation size, nonnegative bar width in mm. Pairwise labels render at half the annotation-size value in mm; compact letters use 0.8 times that value. Significance thresholds and nominal/adjusted selection stay fixed. |
+| `image_width`, `image_height`, `image_dpi`, `image_format` | Positive dimensions in inches, positive integer DPI, `png`, `pdf`, `svg` or `tiff`. Initial dimensions/DPI use the analysis command; initial format is PNG. PDF and SVG retain vector graphics. |
+
+All controls and validation rules are available in
+[`schemas/figure-settings.schema.json`](schemas/figure-settings.schema.json)
+or by running `render_gene_boxplots.R --describe_settings`. Each bundle's
+`settings.json` records its complete effective values for every gene.
+
+Rendering reuses recorded observations, donor matches and statistical results;
+it never fits a test. Statistical methods, sample selection, p-value source,
+group order and significance thresholds cannot be changed through this file.
+Annotations still follow the canonical significance rules, so enabling them
+does not force a bar for a nonsignificant or missing result. Paired descriptive
+runs have no calculated p-values. Independent descriptive runs preserve the
+historical computed statistics, which can be displayed explicitly.
+
+Bundles contain sample-level expression and identifiers as part of the
+rendering context. Keep the bundle with the analysis provenance. `context.json`
+is an internal typed representation; edit settings through a new update file.
+Checksums detect changed context/settings, and rendering requires the recorded
+renderer source and R/ggplot2 versions. For reproducible font/device behavior,
+use the same pinned runtime and record the OMIX commit and original input
+provenance alongside the bundle. A parent bundle identifier links each version
+to the preceding one.
+
+### Chat integration
+
+A chat adapter can discover the schema, translate a request into a small
+settings patch, call the render command and return the new images. For example,
+“make the axes larger on all plots” changes `global` sizes; “hide the ESR1
+legend” changes only `genes.ESR1.legend_position`. Persist the resulting bundle
+path as the active version so later requests preserve earlier edits. Keep the
+version paths for undo. Apply the same settings contract to paired,
+independent and precomputed DEG inputs. Chat UI, artifact storage and user
+conversation state belong in the deployment adapter.
+
 ## Parameter contract
 
 The machine-readable schema classifies every portable CLI control for
