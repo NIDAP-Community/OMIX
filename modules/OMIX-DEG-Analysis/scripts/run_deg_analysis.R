@@ -178,7 +178,10 @@ results <- omix_deg_analysis(
   covariate_columns = split_csv(opt$covariate_columns),
   donor_variable_column = split_csv(opt$donor_variable_column),
   batch_effect_columns = if (identical(tolower(trimws(opt$batch_effect_columns)), "auto")) {
-    .omix_deg_auto_batch_effect_columns(metadata, analysis_mode)
+    .omix_deg_auto_batch_effect_columns(
+      metadata[metadata[[opt$sample_names_column]] %in% selected_samples, , drop = FALSE],
+      analysis_mode
+    )
   } else {
     split_csv(opt$batch_effect_columns)
   },
