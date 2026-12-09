@@ -1296,7 +1296,10 @@ omix_deg_analysis <- function(
 .omix_deg_auto_batch_effect_columns <- function(metadata, analysis_mode) {
   metadata <- as.data.frame(metadata, check.names = FALSE)
   if (identical(analysis_mode, "raw_counts") && "Batch" %in% names(metadata)) {
-    return("Batch")
+    batch <- metadata[["Batch"]]
+    # Preserve validation of missing values; a constant complete column has
+    # no estimable batch effect and must not enter the design matrix.
+    if (anyNA(batch) || length(unique(batch)) > 1L) return("Batch")
   }
   character()
 }

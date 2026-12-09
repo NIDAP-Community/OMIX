@@ -26,6 +26,7 @@ metadata_with_batch <- data.frame(
   stringsAsFactors = FALSE
 )
 metadata_without_batch <- metadata_with_batch[, c("Sample", "Group"), drop = FALSE]
+metadata_one_batch <- transform(metadata_with_batch, Batch = "Run1")
 
 working_dir <- tempfile("omix-deg-cli-auto-batch-")
 dir.create(working_dir, recursive = TRUE)
@@ -34,12 +35,14 @@ counts_path <- file.path(working_dir, "counts.csv")
 rsem_expected_counts_path <- file.path(working_dir, "rsem-expected-counts.csv")
 metadata_with_batch_path <- file.path(working_dir, "metadata-with-batch.csv")
 metadata_without_batch_path <- file.path(working_dir, "metadata-without-batch.csv")
+metadata_one_batch_path <- file.path(working_dir, "metadata-one-batch.csv")
 utils::write.csv(count_table, counts_path, row.names = FALSE)
 utils::write.csv(rsem_expected_count_table, rsem_expected_counts_path, row.names = FALSE)
 utils::write.csv(metadata_with_batch, metadata_with_batch_path, row.names = FALSE)
 utils::write.csv(metadata_without_batch, metadata_without_batch_path, row.names = FALSE)
+utils::write.csv(metadata_one_batch, metadata_one_batch_path, row.names = FALSE)
 
-run_cli <- function(metadata_path, output_dir, batch_effect_columns = NULL, counts_input = counts_path, contrasts = NULL) {
+run_cli <- function(metadata_path, output_dir, batch_effect_columns = NULL, counts_input = counts_path, contrasts = NULL, samples = NULL) {
   arguments <- c(
     entrypoint,
     "--counts", counts_input,
@@ -53,6 +56,7 @@ run_cli <- function(metadata_path, output_dir, batch_effect_columns = NULL, coun
   if (!is.null(contrasts)) {
     arguments <- c(arguments, "--contrasts", contrasts)
   }
+  if (!is.null(samples)) arguments <- c(arguments, "--samples_to_include", samples)
   output <- suppressWarnings(system2(
     file.path(R.home("bin"), "Rscript"),
     arguments,
@@ -111,6 +115,17 @@ stopifnot(
   file.exists(file.path(without_batch_output, "Sample_Metadata.csv"))
 )
 
+# A constant automatic batch must give the same results as no batch column.
+one_batch_output <- file.path(working_dir, "one-batch")
+one_batch <- run_cli(metadata_one_batch_path, one_batch_output)
+stopifnot(
+  identical(one_batch$status, 0L),
+  identical(
+    utils::read.csv(file.path(one_batch_output, "DEG_Analysis.csv"), check.names = FALSE),
+    utils::read.csv(file.path(without_batch_output, "DEG_Analysis.csv"), check.names = FALSE)
+  )
+)
+
 explicit_missing <- run_cli(
   metadata_without_batch_path,
   file.path(working_dir, "explicit-missing"),
@@ -123,6 +138,29 @@ stopifnot(
     paste(explicit_missing$output, collapse = "\n"),
     fixed = TRUE
   )
+)
+
+# An unused sample in another batch must not make the selected batch variable estimable.
+metadata_extra <- rbind(metadata_one_batch, data.frame(Sample = "unused", Group = "A", Batch = "Run2"))
+metadata_extra_path <- file.path(working_dir, "metadata-extra.csv")
+utils::write.csv(metadata_extra, metadata_extra_path, row.names = FALSE)
+subset_output <- file.path(working_dir, "subset-batch")
+subset_run <- run_cli(metadata_extra_path, subset_output, samples = paste(sample_ids, collapse = ","))
+stopifnot(
+  identical(subset_run$status, 0L),
+  identical(
+    utils::read.csv(file.path(subset_output, "DEG_Analysis.csv"), check.names = FALSE),
+    utils::read.csv(file.path(without_batch_output, "DEG_Analysis.csv"), check.names = FALSE)
+  )
+)
+
+# Auto selection must use the chosen samples, not unused metadata rows.
+source(file.path(module_root, "R", "OMIX_DEG_Analysis.R"))
+stopifnot(
+  identical(.omix_deg_auto_batch_effect_columns(metadata_one_batch, "raw_counts"), character()),
+  identical(.omix_deg_auto_batch_effect_columns(metadata_with_batch, "raw_counts"), "Batch"),
+  identical(.omix_deg_auto_batch_effect_columns(transform(metadata_one_batch, Batch = NA), "raw_counts"), "Batch"),
+  identical(.omix_deg_auto_batch_effect_columns(metadata_with_batch, "sct_mean_expression"), character())
 )
 
 # Continuous-expression modes must record their deterministic empirical-Bayes

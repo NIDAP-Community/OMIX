@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Omit a constant Batch column from automatic raw-count batch selection;
+  explicit batch requests remain subject to model validation. Compatible fix in
+  module version 1.1.2; interface version 3 is unchanged.
+
 - Fix exact per-contrast refits for raw-count analyses that combine numeric
   covariates with duplicate-correlation donor blocking: retain the donor block
   and consensus correlation when fitting each contrast. This corrects fitted
