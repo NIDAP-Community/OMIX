@@ -29,7 +29,7 @@ if (length(missing_packages) > 0L) {
     call. = FALSE
   )
 }
-stopifnot(identical(as.character(utils::packageVersion("OmixSeurat")), "0.4.0"))
+stopifnot(identical(as.character(utils::packageVersion("OmixSeurat")), "0.5.0"))
 source(module_source)
 
 set.seed(20261022)

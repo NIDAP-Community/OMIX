@@ -16,8 +16,9 @@ parameters:
     description: Cell-metadata column identifying the experimental condition written as Group for DEG analysis.
   cell_category_column:
     type: string
-    required: true
-    description: Cell-metadata column defining the pseudobulk category. It can contain cell types, clusters, subclusters, tissue or spatial regions, or cell-state labels; every retained category must remain represented in at least two experimental groups after filtering.
+    default: ""
+    required_when: cell_category_mode=one or cell_category_mode=selected or cell_category_mode=all
+    description: Omit for pooled mode. Otherwise this column defines the pseudobulk category. It can contain cell types, clusters, subclusters, tissue or spatial regions, or cell-state labels; every retained category must remain represented in at least two experimental groups after filtering.
   cell_category:
     type: string
     default: ""
@@ -26,8 +27,8 @@ parameters:
   cell_category_mode:
     type: string
     default: one
-    allowed: [one, selected, all]
-    description: one writes the established single bundle; selected reads an ordered exact-category selection table; all enumerates every non-missing category remaining after the explicit cell filter and writes a deterministic nested collection.
+    allowed: [one, selected, all, pooled]
+    description: pooled writes one bundle for all retained cells per donor and group without category inputs. one writes the established single bundle; selected reads an ordered exact-category selection table; all enumerates every non-missing category remaining after the explicit cell filter and writes a deterministic nested collection.
   cell_category_selection:
     type: path
     default: ""
@@ -84,11 +85,11 @@ outputs:
   sample_metadata:
     path: Pseudobulk_Sample_Metadata.csv
     format: csv
-    description: Aligned Sample, Donor, Group, CellCategory, Cells, and requested invariant covariates.
+    description: Aligned Sample, Donor, Group, CellCategory, Cells, and requested invariant covariates. Pooled profiles use CellCategory=pooled.
   manifest:
     path: Pseudobulk_Manifest.dcf
     format: dcf
-    description: Declares matrix semantics, source layer, expected downstream module and mode, input kind, and recommended variance model.
+    description: Declares matrix semantics, source layer, expected downstream module and mode, input kind, and recommended variance model. Pooled bundles also declare cell_category_mode=pooled.
   run_summary:
     path: Pseudobulk_Run_Summary.txt
     format: text

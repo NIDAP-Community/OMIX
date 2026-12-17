@@ -3,14 +3,14 @@
 \name{omix_seurat_to_expression_input}
 \alias{omix_seurat_to_expression_input}
 \alias{omix_read_seurat_expression_rds}
-\title{Create a donor-level mean-expression input from one Seurat cell type}
+\title{Create a donor-level mean-expression input from Seurat cells}
 \usage{
 omix_seurat_to_expression_input(
   seurat_object,
   donor_column,
   group_column,
-  cell_type_column,
-  cell_type,
+  cell_type_column = NULL,
+  cell_type = NULL,
   sample_metadata_columns = NULL,
   cell_filter_column = NULL,
   cell_filter_values = NULL,
@@ -18,7 +18,8 @@ omix_seurat_to_expression_input(
   layer = "data",
   feature_id_column = "GeneName",
   min_cells = 20L,
-  on_insufficient_cells = c("error", "drop")
+  on_insufficient_cells = c("error", "drop"),
+  pooled = FALSE
 )
 
 omix_read_seurat_expression_rds(path, ...)
@@ -59,6 +60,9 @@ source layer's provenance before treating it as Harmony-corrected data.}
 \item{on_insufficient_cells}{Whether under-populated profiles cause an error
 (default) or are dropped.}
 
+\item{pooled}{If TRUE, omit both cell-type arguments and aggregate all cells
+passing the optional filter within each donor and group. CellType is pooled.}
+
 \item{path}{Path to an `.rds` file containing a Seurat object.}
 
 \item{...}{Arguments passed to `omix_seurat_to_expression_input()`.}
@@ -70,7 +74,7 @@ An `omix_expression_input` with `expression`, aligned `metadata`,
 An `omix_expression_input` object.
 }
 \description{
-Selects one cell type from an explicitly declared continuous gene-expression
+Selects one cell type or pools retained cells from a declared continuous gene-expression
 layer and calculates one arithmetic mean per donor and group. It does not
 normalize, batch-correct, transform, or otherwise modify the supplied layer.
 This function is appropriate only when the input layer is already the

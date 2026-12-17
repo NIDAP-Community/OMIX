@@ -8,6 +8,9 @@ omix_list_seurat_cell_types_rds(path, ...)
 }
 \arguments{
 \item{path}{Path to an `.rds` file containing a Seurat object.}
+
+\item{...}{Category column and optional cell filter passed to
+`omix_seurat_list_cell_types()`.}
 }
 \value{
 A data frame with exact `CellType` labels and retained cell counts.

@@ -465,5 +465,36 @@ if (length(missing_packages) > 0L) {
     unname(sct_collection_manifest[1L, "matrix_type"]),
     "sctransform_mean_log2_expression"
   ))
+  # The mixed labels above partition the same cells as the single-label
+  # baseline. Pooling must recover those profiles and preserve model routing.
+  for (method in c("sum_counts", "mean_harmony_corrected_expression", "mean_sctransform_expression")) {
+    pooled <- omix_seurat_pseudobulk(
+      seurat_rds = rds_path, donor_column = "donor", group_column = "condition",
+      cell_category_mode = "pooled", metadata_columns = "Batch",
+      aggregation_method = method, min_cells = 2L, output_dir = tempfile("pooled-")
+    )
+    baseline <- switch(method, sum_counts = pseudobulk,
+                       mean_harmony_corrected_expression = harmony_means,
+                       mean_sctransform_expression = sct_means)
+    stopifnot(
+      identical(assert_bundle_alignment(pooled), raw_sample_ids),
+      identical(readLines(pooled$matrix_path), readLines(baseline$matrix_path)),
+      all(pooled$input$metadata$CellCategory == "pooled")
+    )
+    raw <- identical(method, "sum_counts")
+    downstream <- tempfile("pooled-analysis-")
+    run_cli(if (raw) deg_cli else limma_cli, c(
+      if (raw) c("--input_type", "table", "--analysis_mode", "raw_counts",
+                 "--batch_effect_columns", "Batch", "--write_normalization_diagnostics", "false",
+                 "--counts") else c("--donor_variable_column", "Donor", "--matrix"),
+      pooled$matrix_path, "--metadata", pooled$metadata_path,
+      "--pseudobulk_manifest", pooled$manifest_path,
+      "--contrasts", "B-A", "--output_dir", downstream
+    ))
+    assert_downstream_alignment(
+      file.path(downstream, if (raw) "DEG_Analysis.csv" else "Limma_Analysis.csv"),
+      file.path(downstream, "Sample_Metadata.csv"), raw_sample_ids
+    )
+  }
   message("OMIX Seurat pseudobulk handoff checks passed")
 }

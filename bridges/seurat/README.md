@@ -5,13 +5,16 @@ donor-level raw-count or continuous-expression tables consumed by OMIX
 modules. It imports `SeuratObject`, not the full `Seurat` package.
 
 The bridge does not treat individual cells as independent replicates. It
-selects one cell type and makes one profile per donor-by-group pair. For raw
+selects one cell type by default and makes one profile per donor-by-group pair. For raw
 counts it returns an `omix_standard_input`; for a declared corrected expression
 layer it returns an `omix_expression_input` with donor means.
 
 For a canonical selected/all cell-type pseudobulk collection, the bridge also
-lists exact non-missing labels after an explicit cell-level filter. It does not
-aggregate multiple cell types into one profile.
+lists exact non-missing labels after an explicit cell-level filter. For unstratified profiles, pass
+`pooled = TRUE` to either conversion function and omit `cell_type_column`
+and `cell_type`. This includes unannotated cells, applies the optional filter,
+and retains separate donor-by-group profiles. Metadata records `CellType`
+as `pooled` and provenance records `cell_category_mode = pooled`.
 
 ## Install
 

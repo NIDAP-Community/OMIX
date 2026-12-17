@@ -215,7 +215,8 @@ omix_seurat_list_cell_types <- function(
 
 #' List eligible cell-type labels from a serialized Seurat object
 #'
-#' @inheritParams omix_seurat_list_cell_types
+#' @param ... Category column and optional cell filter passed to
+#'   `omix_seurat_list_cell_types()`.
 #' @param path Path to an `.rds` file containing a Seurat object.
 #'
 #' @return A data frame with exact `CellType` labels and retained cell counts.
@@ -228,10 +229,42 @@ omix_list_seurat_cell_types_rds <- function(path, ...) {
   omix_seurat_list_cell_types(readRDS(path), ...)
 }
 
-#' Create an OMIX pseudobulk input from one Seurat cell type
+# Both matrix types apply the same cell selection before forming profiles.
+.omix_seurat_validate_selection <- function(cell_type_column, cell_type, pooled) {
+  if (!is.logical(pooled) || length(pooled) != 1L || is.na(pooled)) {
+    stop("pooled must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (pooled) {
+    if (!is.null(cell_type_column) || !is.null(cell_type)) {
+      stop("Omit cell_type_column and cell_type when pooled = TRUE.", call. = FALSE)
+    }
+  } else {
+    .omix_seurat_single_string(cell_type_column, "cell_type_column")
+    .omix_seurat_single_string(cell_type, "cell_type")
+  }
+}
+
+.omix_seurat_select_cells <- function(metadata, pooled, cell_type_column, cell_type,
+                                      cell_filter_column, cell_filter_values) {
+  selected <- rep(TRUE, nrow(metadata))
+  if (!pooled) {
+    selected <- as.character(metadata[[cell_type_column]]) == cell_type
+    selected[is.na(selected)] <- FALSE
+  }
+  if (!is.null(cell_filter_column)) {
+    selected <- selected & as.character(metadata[[cell_filter_column]]) %in% cell_filter_values
+  }
+  if (!any(selected)) {
+    if (pooled) stop("No cells remain after the cell filter.", call. = FALSE)
+    stop("No cells match ", cell_type_column, " = '", cell_type, "'.", call. = FALSE)
+  }
+  metadata[selected, , drop = FALSE]
+}
+
+#' Create an OMIX pseudobulk input from Seurat cells
 #'
 #' @description
-#' Selects one cell type, sums raw counts by donor and condition, and returns an
+#' Selects one cell type or pools retained cells, sums raw counts by donor and condition, and returns an
 #' `omix_standard_input` suitable for OMIX count-based modules. Cells are never
 #' treated as independent DEG replicates.
 #'
@@ -240,6 +273,8 @@ omix_list_seurat_cell_types_rds <- function(path, ...) {
 #' @param group_column Cell-metadata column identifying the experimental group.
 #' @param cell_type_column Cell-metadata column identifying cell types.
 #' @param cell_type One exact cell-type value to aggregate.
+#' @param pooled If TRUE, omit both cell-type arguments and aggregate all cells
+#'   passing the optional filter within each donor and group. CellType is pooled.
 #' @param sample_metadata_columns Optional cell-metadata columns to retain in
 #'   the pseudobulk sample metadata. Each value must be non-missing and
 #'   invariant within every donor-by-group profile.
@@ -263,8 +298,8 @@ omix_seurat_to_input <- function(
   seurat_object,
   donor_column,
   group_column,
-  cell_type_column,
-  cell_type,
+  cell_type_column = NULL,
+  cell_type = NULL,
   sample_metadata_columns = NULL,
   cell_filter_column = NULL,
   cell_filter_values = NULL,
@@ -272,12 +307,12 @@ omix_seurat_to_input <- function(
   layer = "counts",
   feature_id_column = "GeneName",
   min_cells = 20L,
-  on_insufficient_cells = c("error", "drop")
+  on_insufficient_cells = c("error", "drop"),
+  pooled = FALSE
 ) {
   donor_column <- .omix_seurat_single_string(donor_column, "donor_column")
   group_column <- .omix_seurat_single_string(group_column, "group_column")
-  cell_type_column <- .omix_seurat_single_string(cell_type_column, "cell_type_column")
-  cell_type <- .omix_seurat_single_string(cell_type, "cell_type")
+  .omix_seurat_validate_selection(cell_type_column, cell_type, pooled)
   feature_id_column <- .omix_seurat_single_string(feature_id_column, "feature_id_column")
   sample_metadata_columns <- .omix_seurat_column_names(
     sample_metadata_columns,
@@ -329,16 +364,10 @@ omix_seurat_to_input <- function(
     )
   }
 
-  selected <- as.character(metadata[[cell_type_column]]) == cell_type
-  selected[is.na(selected)] <- FALSE
-  if (!is.null(cell_filter_column)) {
-    selected <- selected & as.character(metadata[[cell_filter_column]]) %in% cell_filter_values
-    selected[is.na(selected)] <- FALSE
-  }
-  if (!any(selected)) {
-    stop("No cells match ", cell_type_column, " = '", cell_type, "'.", call. = FALSE)
-  }
-  metadata <- metadata[selected, , drop = FALSE]
+  metadata <- .omix_seurat_select_cells(
+    metadata, pooled, cell_type_column, cell_type, cell_filter_column, cell_filter_values
+  )
+  if (pooled) extracted$provenance$cell_category_mode <- "pooled"
   counts <- extracted$counts[, rownames(metadata), drop = FALSE]
   donor <- as.character(metadata[[donor_column]])
   group <- as.character(metadata[[group_column]])
@@ -373,7 +402,7 @@ omix_seurat_to_input <- function(
       profile_metadata[[column]] <- retained_metadata[[column]]
     }
   }
-  profile_metadata$CellType <- cell_type
+  profile_metadata$CellType <- if (pooled) "pooled" else cell_type
   profile_metadata$Cells <- cells_per_profile
   insufficient <- profile_metadata$Cells < min_cells
   if (any(insufficient)) {
@@ -438,10 +467,10 @@ omix_seurat_to_input <- function(
   )
 }
 
-#' Create a donor-level mean-expression input from one Seurat cell type
+#' Create a donor-level mean-expression input from Seurat cells
 #'
 #' @description
-#' Selects one cell type from an explicitly declared continuous gene-expression
+#' Selects one cell type or pools retained cells from a declared continuous gene-expression
 #' layer and calculates one arithmetic mean per donor and group. It does not
 #' normalize, batch-correct, transform, or otherwise modify the supplied layer.
 #' This function is appropriate only when the input layer is already the
@@ -460,8 +489,8 @@ omix_seurat_to_expression_input <- function(
   seurat_object,
   donor_column,
   group_column,
-  cell_type_column,
-  cell_type,
+  cell_type_column = NULL,
+  cell_type = NULL,
   sample_metadata_columns = NULL,
   cell_filter_column = NULL,
   cell_filter_values = NULL,
@@ -469,12 +498,12 @@ omix_seurat_to_expression_input <- function(
   layer = "data",
   feature_id_column = "GeneName",
   min_cells = 20L,
-  on_insufficient_cells = c("error", "drop")
+  on_insufficient_cells = c("error", "drop"),
+  pooled = FALSE
 ) {
   donor_column <- .omix_seurat_single_string(donor_column, "donor_column")
   group_column <- .omix_seurat_single_string(group_column, "group_column")
-  cell_type_column <- .omix_seurat_single_string(cell_type_column, "cell_type_column")
-  cell_type <- .omix_seurat_single_string(cell_type, "cell_type")
+  .omix_seurat_validate_selection(cell_type_column, cell_type, pooled)
   feature_id_column <- .omix_seurat_single_string(feature_id_column, "feature_id_column")
   sample_metadata_columns <- .omix_seurat_column_names(sample_metadata_columns, "sample_metadata_columns")
   duplicated_metadata_columns <- intersect(
@@ -516,16 +545,10 @@ omix_seurat_to_expression_input <- function(
       call. = FALSE
     )
   }
-  selected <- as.character(metadata[[cell_type_column]]) == cell_type
-  selected[is.na(selected)] <- FALSE
-  if (!is.null(cell_filter_column)) {
-    selected <- selected & as.character(metadata[[cell_filter_column]]) %in% cell_filter_values
-    selected[is.na(selected)] <- FALSE
-  }
-  if (!any(selected)) {
-    stop("No cells match ", cell_type_column, " = '", cell_type, "'.", call. = FALSE)
-  }
-  metadata <- metadata[selected, , drop = FALSE]
+  metadata <- .omix_seurat_select_cells(
+    metadata, pooled, cell_type_column, cell_type, cell_filter_column, cell_filter_values
+  )
+  if (pooled) extracted$provenance$cell_category_mode <- "pooled"
   expression <- extracted$expression[, rownames(metadata), drop = FALSE]
   donor <- as.character(metadata[[donor_column]])
   group <- as.character(metadata[[group_column]])
@@ -560,7 +583,7 @@ omix_seurat_to_expression_input <- function(
       profile_metadata[[column]] <- retained_metadata[[column]]
     }
   }
-  profile_metadata$CellType <- cell_type
+  profile_metadata$CellType <- if (pooled) "pooled" else cell_type
   profile_metadata$Cells <- cells_per_profile
   insufficient <- profile_metadata$Cells < min_cells
   if (any(insufficient)) {

@@ -30,13 +30,11 @@ gene-expression matrix and is excluded from the supported conversion inputs.
 The initial published version was `r4.4.3-v1`. Its committed `renv.lock` is
 pinned to R 4.4.3 and the known working Seurat 5.3.0 stack.
 
-The published `r4.4.3-v2` image remains immutable and records OmixSeurat
-0.3.1 in the release manifest. The current source profile retains the same
-registry dependency lock, then installs OmixSeurat from the checked-out OMIX
-bridge source. Its non-published candidate validation therefore installs
-OmixSeurat 0.4.0 and verifies both the legacy RNA, Harmony-assay, and
-SCT-assay conversions and a selected/all-cell-type Pseudobulk collection
-fixture. A source candidate is not a revision of the published v2 image.
+The published `r4.4.3-v3` image includes OmixSeurat 0.4.0. Pooled
+Pseudobulk requires OmixSeurat 0.5.0 or later. Candidate CI keeps the same
+registry dependency lock and installs the bridge from the checked-out
+source. It tests serialized RNA, Harmony and SCT conversion, selected/all
+collections, and pooled profiles for all three aggregation methods.
 The shared serialized-conversion fixture receives its expected OmixSeurat
 version explicitly: candidate CI supplies the source-built bridge version,
 while published-image verification reads the version recorded for that image
