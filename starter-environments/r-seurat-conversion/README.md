@@ -40,11 +40,12 @@ version explicitly: candidate CI supplies the source-built bridge version,
 while published-image verification reads the version recorded for that image
 in the release manifest.
 
-This candidate-validation change does not alter `VERSION`, publish an image,
-or amend `release-manifest.json`. A separately authorized release task must
-choose a new runtime version, publish it, resolve its immutable digest, and
-append a new release-manifest record before this source profile can be used as
-a released runtime.
+The proposed `r4.4.3-v4` in `VERSION` packages the OmixSeurat 0.5.0
+source introduced in [OMIX #158](https://github.com/NIDAP-Community/OMIX/pull/158).
+The Dockerfile installs this bridge directly from the repository after
+restoring the registry packages, so the dependency lock stays unchanged.
+Publication, digest resolution and verification are pending. Keep the v3
+record intact and append the v4 record only after validating the new image.
 
 The image inherits the verified r-base v1 parent by its immutable OCI digest,
 not by a mutable readable tag. CI replaces that parent only when it is

@@ -1,6 +1,5 @@
-# `r4.4.3-v2` is the proposed immutable OMIX release tag. CI overrides this
-# argument with its local validation image; release records retain the resolved
-# digest.
+# VERSION supplies the candidate tag. CI may override the pinned parent
+# with a local validation image when testing a parent change.
 # This dedicated compatibility runtime uses full Seurat to convert serialized
 # objects into portable tables for downstream OMIX modules.
 ARG BASE_IMAGE=ghcr.io/nidap-community/omix-r-base@sha256:a762f2c8ae0657c9578e15d28672b3dcecb3de129edf7cbd7469c340c791547a
