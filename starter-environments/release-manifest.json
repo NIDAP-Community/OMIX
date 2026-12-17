@@ -179,9 +179,12 @@
       "source_commit": "4c9227596b577d7714c6f813cf81ce6b8e6a5504",
       "publication_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50156395360",
       "resolved_on": "2026-12-17",
-      "provenance": "Targeted Linux build, serialized conversion, category collections and pooled RNA, Harmony and SCT profiles passed. The registry manifest digest matches the image ID in the build inventory. Published-image checks pending. The OCI revision label is inherited from the base image. The publication run, source tag and matching image ID establish the conversion source.",
+      "provenance": "Targeted Linux build, serialized conversion, category collections and pooled RNA, Harmony and SCT profiles passed. The registry manifest digest matches the image ID in the build inventory. Published digest passed lockfile, package, serialized conversion and exact Pseudobulk-to-DEG/Limma handoff checks. The OCI revision label is inherited from the base image. The publication run, source tag and matching image ID establish the conversion source.",
       "image_config_digest": "sha256:2dcd403b4b79bad08e08070ff646ef1b781f75bec5d837fe43a79d6442350c85",
       "parent_digest": "sha256:a762f2c8ae0657c9578e15d28672b3dcecb3de129edf7cbd7469c340c791547a",
+      "verification_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50161959537",
+      "handoff_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50161965230",
+      "verified_on": "2026-12-17",
       "releases": [
         {
           "version": "r4.4.3-v1",
@@ -255,9 +258,12 @@
           "source_commit": "4c9227596b577d7714c6f813cf81ce6b8e6a5504",
           "publication_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50156395360",
           "resolved_on": "2026-12-17",
-          "provenance": "Targeted Linux build, serialized conversion, category collections and pooled RNA, Harmony and SCT profiles passed. The registry manifest digest matches the image ID in the build inventory. Published-image checks pending. The OCI revision label is inherited from the base image. The publication run, source tag and matching image ID establish the conversion source.",
+          "provenance": "Targeted Linux build, serialized conversion, category collections and pooled RNA, Harmony and SCT profiles passed. The registry manifest digest matches the image ID in the build inventory. Published digest passed lockfile, package, serialized conversion and exact Pseudobulk-to-DEG/Limma handoff checks. The OCI revision label is inherited from the base image. The publication run, source tag and matching image ID establish the conversion source.",
           "image_config_digest": "sha256:2dcd403b4b79bad08e08070ff646ef1b781f75bec5d837fe43a79d6442350c85",
-          "parent_digest": "sha256:a762f2c8ae0657c9578e15d28672b3dcecb3de129edf7cbd7469c340c791547a"
+          "parent_digest": "sha256:a762f2c8ae0657c9578e15d28672b3dcecb3de129edf7cbd7469c340c791547a",
+          "verification_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50161959537",
+          "handoff_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50161965230",
+          "verified_on": "2026-12-17"
         }
       ]
     }
