@@ -1,5 +1,10 @@
 # OMIX Seurat Pseudobulk tests
 
+`test-pooled.R` runs against the source-built OmixSeurat 0.5.0 candidate.
+It removes the category column, applies a filter and verifies donor and group
+alignment, raw sums, Harmony means, SCT log2 means, and CLI errors for
+incompatible inputs. It requires full Seurat for the SCT fixture.
+
 The ordinary module checks cover portable bundle construction, validation, and
 the downstream handoff helpers. `test-public-cli-equivalence.R` is the stricter
 end-to-end equivalence driver. It:

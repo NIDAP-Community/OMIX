@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.7.0
+
+- Added opt-in `pooled` mode for all three aggregation methods. It applies
+  optional cell filters and produces one profile per donor and group without
+  requiring annotations. The single-bundle manifest distinguishes pooling
+  from a category named `pooled`. Requires OmixSeurat 0.5.0 or later for this
+  mode only. The default remains `one` and interface version 2 is unchanged.
+
+### 0.6.0
+
 - Made `output_dir` mandatory for both one-category and collection runs, and
   reject non-empty output directories before writing artifacts. This prevents
   an implicit working-directory-relative `results/` folder and mixed outputs

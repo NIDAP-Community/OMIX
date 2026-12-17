@@ -433,7 +433,7 @@ jobs:
             # OmixSeurat is copied from bridges/seurat in this checkout after
             # renv restores the registry lock, so this is a source-version
             # assertion rather than a lockfile-version assertion.
-            stopifnot(identical(unname(versions["OmixSeurat"]), "0.4.0"))
+            stopifnot(identical(unname(versions["OmixSeurat"]), "0.5.0"))
             writeLines(paste(sprintf("%s %s", packages, versions), collapse = "\\n"))
           '
 
@@ -441,7 +441,7 @@ jobs:
         if: steps.targets.outputs.conversion == 'true'
         run: |
           docker run --rm \
-            --env OMIX_EXPECTED_OMIX_SEURAT_VERSION=0.4.0 \
+            --env OMIX_EXPECTED_OMIX_SEURAT_VERSION=0.5.0 \
             --volume "${{ github.workspace }}/starter-environments/r-seurat-conversion/tests:/tests:ro" \
             --entrypoint Rscript \
             omix-r-seurat-conversion:ci \
@@ -456,6 +456,15 @@ jobs:
             omix-r-seurat-conversion:ci \
             /omix/starter-environments/r-seurat-conversion/tests/test-pseudobulk-collection-candidate.R \
               --module_root /omix/modules/OMIX-Seurat-Pseudobulk
+
+      - name: Check pooled donor profiles for RNA, Harmony and SCT
+        if: steps.targets.outputs.conversion == 'true'
+        run: |
+          docker run --rm \
+            --volume "${{ github.workspace }}:/omix:ro" \
+            --entrypoint Rscript \
+            omix-r-seurat-conversion:ci \
+            /omix/modules/OMIX-Seurat-Pseudobulk/tests/test-pooled.R
 
       - name: Capture statistics package inventory
         if: steps.targets.outputs.statistics == 'true'

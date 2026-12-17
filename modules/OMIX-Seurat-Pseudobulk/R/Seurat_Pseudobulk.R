@@ -1,7 +1,7 @@
 #' Write a DEG-ready donor-level table bundle from a Seurat RDS
 #'
 #' @description
-#' Uses the optional OmixSeurat bridge to select one cell category and create one
+#' Uses the optional OmixSeurat bridge to select one category or pool cells into one
 #' donor-by-group profile per biological replicate. `sum_counts` extracts raw
 #' counts and writes a count bundle for edgeR TMM plus limma-voom. The separate
 #' continuous-expression paths either extract a declared Harmony-corrected
@@ -17,7 +17,9 @@
 #' @param group_column Cell-metadata column identifying the experimental group.
 #' @param cell_category_column Cell-metadata column identifying the category to
 #'   aggregate, such as a cell category, cluster, region, or state label.
-#' @param cell_category One exact category value to aggregate.
+#' @param cell_category One exact category value to aggregate in one mode.
+#' @param cell_category_mode Use "one" for a category or "pooled" to aggregate
+#'   all retained cells per donor and group. Omit both category inputs for pooled.
 #' @param metadata_columns Optional cell-metadata columns to retain in output
 #'   sample metadata, such as Batch or Sex. Each value must be invariant and
 #'   non-missing within every donor-by-group profile.
@@ -48,8 +50,8 @@ omix_seurat_pseudobulk <- function(
   seurat_rds,
   donor_column,
   group_column,
-  cell_category_column,
-  cell_category,
+  cell_category_column = NULL,
+  cell_category = NULL,
   metadata_columns = NULL,
   cell_filter_column = NULL,
   cell_filter_values = NULL,
@@ -63,7 +65,8 @@ omix_seurat_pseudobulk <- function(
   feature_id_column = "GeneName",
   min_cells = 20L,
   on_insufficient_cells = c("error", "drop"),
-  output_dir
+  output_dir,
+  cell_category_mode = "one"
 ) {
   # Validate the explicit paths first so later errors identify the caller's
   # declared input file and output directory.
@@ -102,12 +105,23 @@ omix_seurat_pseudobulk <- function(
   required_values <- list(
     donor_column = donor_column,
     group_column = group_column,
-    cell_category_column = cell_category_column,
-    cell_category = cell_category,
     assay = assay,
     layer = layer,
     feature_id_column = feature_id_column
   )
+  .omix_seurat_pseudobulk_scalar(cell_category_mode, "cell_category_mode")
+  if (!cell_category_mode %in% c("one", "pooled")) {
+    stop("Use one or pooled for a single bundle, or the collection function for selected/all.", call. = FALSE)
+  }
+  pooled <- identical(cell_category_mode, "pooled")
+  if (pooled) {
+    if (!is.null(cell_category_column) || !is.null(cell_category)) {
+      stop("Omit cell_category_column and cell_category in pooled mode.", call. = FALSE)
+    }
+  } else {
+    .omix_seurat_pseudobulk_scalar(cell_category_column, "cell_category_column")
+    .omix_seurat_pseudobulk_scalar(cell_category, "cell_category")
+  }
   for (name in names(required_values)) {
     .omix_seurat_pseudobulk_scalar(required_values[[name]], name)
   }
@@ -153,6 +167,13 @@ omix_seurat_pseudobulk <- function(
     min_cells = as.integer(min_cells),
     on_insufficient_cells = on_insufficient_cells
   )
+  # Existing one-category calls remain compatible with the earlier bridge.
+  if (pooled) {
+    if (utils::packageVersion("OmixSeurat") < "0.5.0") {
+      stop("Pooled mode requires OmixSeurat >= 0.5.0.", call. = FALSE)
+    }
+    input_arguments$pooled <- TRUE
+  }
   # Raw counts and continuous expression use different bridge entry points so
   # the two data scales cannot silently share a downstream statistical model.
   input <- if (identical(aggregation_method, "sum_counts")) {
@@ -341,6 +362,10 @@ omix_seurat_pseudobulk <- function(
     feature_count = as.character(nrow(matrix_data)),
     stringsAsFactors = FALSE
   )
+  # Distinguish pooling from a real category literally named "pooled".
+  if (identical(input$provenance$cell_category_mode, "pooled")) {
+    manifest$cell_category_mode <- "pooled"
+  }
   base::write.dcf(manifest, file = manifest_path)
 
   # The human-readable summary duplicates the essential routing and provenance
@@ -396,8 +421,8 @@ omix_seurat_pseudobulk <- function(
 #' @description
 #' Creates one ordinary OMIX pseudobulk bundle per selected cell category. Each
 #' bundle keeps donors (not cells) as the biological replicate and can be sent
-#' independently to the existing Limma command-line interface. The legacy
-#' one-category function above remains unchanged; this collection function is
+#' independently to the existing Limma command-line interface. The
+#' single-bundle function handles pooling. This collection function is
 #' the explicit opt-in path for selected or all post-filter category labels.
 #'
 #' @param cell_category_mode "one", "selected", or "all". Selected labels are

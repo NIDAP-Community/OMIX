@@ -1,7 +1,7 @@
 # OMIX Seurat Pseudobulk
 
-Create donor-level profiles from one selected cell category in an RDS-serialized
-Seurat object. A category can be a cell category, cluster, subcluster, tissue or
+Create donor-level profiles from a Seurat RDS, either pooled across retained
+cells or separated by category. A category can be a cell type, cluster, subcluster, tissue or
 spatial region, or a declared cell-state label. The module can sum raw counts for a count-based DEG model,
 average a declared Harmony-corrected expression layer, or average Seurat
 SCTransform expression for direct limma. Its portable result bundle routes
@@ -12,8 +12,8 @@ continuous-expression means only to
 ## When to use it
 
 Use this module when the biological replicates are donors, patients, animals,
-or samples—not individual cells. It selects one exact cell category, optionally
-applies an explicit cell-level filter, and makes one donor-by-group profile.
+or samples. An optional cell filter runs before aggregation. Each profile
+represents one donor within one experimental group.
 
 | Aggregation method | Source matrix | Output | Compatible downstream analysis |
 | --- | --- | --- | --- |
@@ -33,11 +33,17 @@ require Seurat.
 ## Inputs
 
 - A Seurat `.rds` object with the source assay and layer required by the chosen aggregation method.
-- Cell metadata containing a donor column, an experimental-group column, and a category column.
-- One exact category value to aggregate in one mode, or an ordered set of category labels in collection mode.
+- Cell metadata containing a donor column and an experimental-group column.
+- Category inputs according to the selected mode. Leave unused inputs blank.
 - Optional invariant sample-level metadata columns, such as `Batch`, to retain for DEG modelling.
 
-Use `--cell_category_column` and `--cell_category` for the category input.
+| `--cell_category_mode` | Required category inputs | Result |
+| --- | --- | --- |
+| `one` (default) | `--cell_category_column`, `--cell_category` | One bundle for an exact label |
+| `selected` | `--cell_category_column`, `--cell_category_selection` | Separate bundles for requested labels |
+| `all` | `--cell_category_column` | Separate bundles for all non-missing labels |
+| `pooled` | None | One bundle combining all retained cells within each donor and group |
+
 The category is any non-missing metadata label used to form separate
 pseudobulk outputs: for example, a cell type, `seurat_clusters`, a
 subcluster, a spatial region, or a cell-state label. It must be represented in
@@ -80,6 +86,32 @@ Rscript modules/OMIX-Seurat-Pseudobulk/scripts/run_seurat_pseudobulk.R \
   --layer counts \
   --output_dir /path/to/results/pseudobulk
 ```
+
+### Pool cells within each donor and experimental group
+
+Use `pooled` for an unannotated object, a previously subsetted population, or
+a whole-sample comparison. Omit the category column, label and selection file.
+Cells with missing annotations are included. If you supply a cell filter, only
+matching cells enter each profile. The minimum-cell threshold applies to the
+combined profile. The two-group check still applies after exclusions.
+
+```bash
+Rscript modules/OMIX-Seurat-Pseudobulk/scripts/run_seurat_pseudobulk.R \
+  --seurat_rds /path/to/object.rds \
+  --donor_column donor --group_column condition \
+  --cell_category_mode pooled \
+  --output_dir /path/to/results/pooled
+```
+
+All three aggregation methods support pooling. For continuous data, each cell
+contributes equally to its profile mean. The ordinary single bundle records
+`CellCategory=pooled` in sample metadata and `cell_category_mode=pooled` in the
+manifest. Differences between groups can reflect shifts in cell composition
+as well as expression changes within cell types.
+
+Pooled mode requires OmixSeurat 0.5.0 or later. The published v3 conversion
+image contains 0.4.0. For local testing, install the bridge and Core from
+the same updated checkout as described below.
 
 ## Runtime profile
 

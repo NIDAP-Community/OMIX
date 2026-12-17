@@ -7,8 +7,8 @@ omix_seurat_to_input(
   seurat_object,
   donor_column,
   group_column,
-  cell_type_column,
-  cell_type,
+  cell_type_column = NULL,
+  cell_type = NULL,
   sample_metadata_columns = NULL,
   cell_filter_column = NULL,
   cell_filter_values = NULL,
@@ -16,7 +16,8 @@ omix_seurat_to_input(
   layer = "counts",
   feature_id_column = "GeneName",
   min_cells = 20L,
-  on_insufficient_cells = c("error", "drop")
+  on_insufficient_cells = c("error", "drop"),
+  pooled = FALSE
 )
 
 omix_read_seurat_rds(path, ...)
@@ -35,11 +36,13 @@ omix_read_seurat_rds(path, ...)
 \item{feature_id_column}{Output feature-ID column name. Defaults to \code{GeneName}.}
 \item{min_cells}{Minimum selected cells per donor-by-group profile.}
 \item{on_insufficient_cells}{Whether under-populated profiles cause an error or are dropped.}
+\item{pooled}{If TRUE, omit both cell-type arguments and aggregate all cells
+passing the optional filter within each donor and group. CellType is pooled.}
 \item{path}{Path to an \code{.rds} file containing a Seurat object.}
 \item{...}{Arguments passed to \code{omix_seurat_to_input}.}
 }
 \value{An \code{omix_standard_input} object with one raw-count pseudobulk profile per donor-by-group pair.}
-\description{Selects one cell type and sums raw counts per donor and condition. Individual cells are never represented as independent DEG replicates.}
+\description{Selects one cell type or pools retained cells and sums raw counts per donor and condition. Individual cells are never represented as independent DEG replicates.}
 \examples{
 \dontrun{
 input <- omix_seurat_to_input(

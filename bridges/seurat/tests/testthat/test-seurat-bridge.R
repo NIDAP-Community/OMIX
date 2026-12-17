@@ -201,3 +201,28 @@ test_that("Seurat bridge reads serialized objects", {
   expect_s3_class(input, "omix_standard_input")
   expect_equal(ncol(input$counts), 7L)
 })
+
+test_that("pooling includes mixed and unannotated cells within each donor and group", {
+  object <- make_seurat_fixture()
+  object$cell_type <- rep(c("Mono", "B", NA, "Mono"), 3L)
+  object$qc_status[1L] <- "fail"
+  convert <- function(...) omix_seurat_to_input(
+    object, "donor", "condition", min_cells = 2L, ...
+  )
+  expect_error(convert(), "cell_type_column")
+  expect_error(convert(pooled = TRUE, cell_type = "Mono"), "Omit")
+  expect_error(convert(pooled = TRUE, cell_type_column = "cell_type"), "Omit")
+  result <- convert(pooled = TRUE)
+  expect_identical(result$provenance$cell_category_mode, "pooled")
+  expect_true(all(result$metadata$CellType == "pooled"))
+  expect_identical(result$metadata$Cells, rep(2L, 6L))
+  expect_identical(result$metadata$Sample, names(result$counts)[-1L])
+  filtered <- function(values, ...) convert(
+    pooled = TRUE, cell_filter_column = "qc_status", cell_filter_values = values, ...
+  )
+  expect_error(filtered("missing"), "No cells remain")
+  expect_error(filtered("pass"), "fewer than 2")
+  dropped <- filtered("pass", on_insufficient_cells = "drop")
+  expect_identical(dropped$metadata$Sample, result$metadata$Sample[-1L])
+  expect_identical(dropped$counts, result$counts[, -2L])
+})
