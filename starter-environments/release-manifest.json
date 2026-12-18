@@ -165,23 +165,26 @@
       ]
     },
     "r-seurat-conversion": {
-      "version": "r4.4.3-v3",
+      "version": "r4.4.3-v4",
       "image": "ghcr.io/nidap-community/omix-r-seurat-conversion",
-      "digest": "sha256:23dea282248fa4335c60f9b87538be04929acba67a10047267a0a31bd2e8391c",
-      "immutable_reference": "ghcr.io/nidap-community/omix-r-seurat-conversion@sha256:23dea282248fa4335c60f9b87538be04929acba67a10047267a0a31bd2e8391c",
+      "digest": "sha256:db759bef24f361f9da8788293252ab57d904646b92981e325db5cbcc8b65a98a",
+      "immutable_reference": "ghcr.io/nidap-community/omix-r-seurat-conversion@sha256:db759bef24f361f9da8788293252ab57d904646b92981e325db5cbcc8b65a98a",
       "r_version": "4.4.3",
       "lockfile": "starter-environments/r-seurat-conversion/renv.lock",
       "lockfile_sha256": "a0af1162d74d10fcf8cda9313e67b9db575d72adc04ed9b9d56f4909d0b08b29",
       "required_packages": {
         "Omix": "0.2.0",
-        "OmixSeurat": "0.4.0"
+        "OmixSeurat": "0.5.0"
       },
-      "source_commit": "98df6d452538cc896d534e11aae4eb6a761b7f9f",
-      "publication_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/40106621939",
-      "verification_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/40110151312",
-      "resolved_on": "2026-10-24",
-      "verified_on": "2026-10-24",
-      "provenance": "targeted Linux build, package verification, serialized Seurat conversion, and selected/all Pseudobulk collection fixtures passed before publication; the published immutable digest passed package-set verification and exact Pseudobulk-to-DEG/Limma handoff comparison after publication",
+      "source_commit": "4c9227596b577d7714c6f813cf81ce6b8e6a5504",
+      "publication_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50156395360",
+      "resolved_on": "2026-12-17",
+      "provenance": "Targeted Linux build, serialized conversion, category collections and pooled RNA, Harmony and SCT profiles passed. The registry manifest digest matches the image ID in the build inventory. Published digest passed lockfile, package, serialized conversion and exact Pseudobulk-to-DEG/Limma handoff checks. The OCI revision label is inherited from the base image. The publication run, source tag and matching image ID establish the conversion source.",
+      "image_config_digest": "sha256:2dcd403b4b79bad08e08070ff646ef1b781f75bec5d837fe43a79d6442350c85",
+      "parent_digest": "sha256:a762f2c8ae0657c9578e15d28672b3dcecb3de129edf7cbd7469c340c791547a",
+      "verification_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50161959537",
+      "handoff_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50161965230",
+      "verified_on": "2026-12-17",
       "releases": [
         {
           "version": "r4.4.3-v1",
@@ -239,6 +242,28 @@
           "resolved_on": "2026-10-24",
           "verified_on": "2026-10-24",
           "provenance": "targeted Linux build, package verification, serialized Seurat conversion, and selected/all Pseudobulk collection fixtures passed before publication; the published immutable digest passed package-set verification and exact Pseudobulk-to-DEG/Limma handoff comparison after publication"
+        },
+        {
+          "version": "r4.4.3-v4",
+          "image": "ghcr.io/nidap-community/omix-r-seurat-conversion",
+          "digest": "sha256:db759bef24f361f9da8788293252ab57d904646b92981e325db5cbcc8b65a98a",
+          "immutable_reference": "ghcr.io/nidap-community/omix-r-seurat-conversion@sha256:db759bef24f361f9da8788293252ab57d904646b92981e325db5cbcc8b65a98a",
+          "r_version": "4.4.3",
+          "lockfile": "starter-environments/r-seurat-conversion/renv.lock",
+          "lockfile_sha256": "a0af1162d74d10fcf8cda9313e67b9db575d72adc04ed9b9d56f4909d0b08b29",
+          "required_packages": {
+            "Omix": "0.2.0",
+            "OmixSeurat": "0.5.0"
+          },
+          "source_commit": "4c9227596b577d7714c6f813cf81ce6b8e6a5504",
+          "publication_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50156395360",
+          "resolved_on": "2026-12-17",
+          "provenance": "Targeted Linux build, serialized conversion, category collections and pooled RNA, Harmony and SCT profiles passed. The registry manifest digest matches the image ID in the build inventory. Published digest passed lockfile, package, serialized conversion and exact Pseudobulk-to-DEG/Limma handoff checks. The OCI revision label is inherited from the base image. The publication run, source tag and matching image ID establish the conversion source.",
+          "image_config_digest": "sha256:2dcd403b4b79bad08e08070ff646ef1b781f75bec5d837fe43a79d6442350c85",
+          "parent_digest": "sha256:a762f2c8ae0657c9578e15d28672b3dcecb3de129edf7cbd7469c340c791547a",
+          "verification_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50161959537",
+          "handoff_run": "https://github.com/NIDAP-Community/OMIX/actions/runs/50161965230",
+          "verified_on": "2026-12-17"
         }
       ]
     }

@@ -40,17 +40,18 @@ version explicitly: candidate CI supplies the source-built bridge version,
 while published-image verification reads the version recorded for that image
 in the release manifest.
 
-The proposed `r4.4.3-v4` in `VERSION` packages the OmixSeurat 0.5.0
-source introduced in [OMIX #158](https://github.com/NIDAP-Community/OMIX/pull/158).
-The Dockerfile installs this bridge directly from the repository after
-restoring the registry packages, so the dependency lock stays unchanged.
-Publication, digest resolution and verification are pending. Keep the v3
-record intact and append the v4 record only after validating the new image.
+The published `r4.4.3-v4` image packages OmixSeurat 0.5.0 from
+[OMIX #158](https://github.com/NIDAP-Community/OMIX/pull/158) and supports
+pooled Pseudobulk. The Dockerfile installs the bridge from source after
+restoring the locked registry packages. The dependency lock is unchanged.
+
+Use the digest-qualified reference in the [release manifest](../release-manifest.json)
+for reproducible runs. The v4 OCI revision label comes from the base image.
+The [publication run](https://github.com/NIDAP-Community/OMIX/actions/runs/50156395360),
+source-commit tag and matching build inventory identify the conversion source.
+The published digest passed [package and conversion checks](https://github.com/NIDAP-Community/OMIX/actions/runs/50161959537)
+and the [DEG and Limma handoff comparison](https://github.com/NIDAP-Community/OMIX/actions/runs/50161965230).
 
 The image inherits the verified r-base v1 parent by its immutable OCI digest,
 not by a mutable readable tag. CI replaces that parent only when it is
 simultaneously validating a changed local r-base candidate.
-
-After publishing, record the immutable GHCR digest in
-`starter-environments/release-manifest.json` and use that digest-qualified
-reference for reproducible scientific runs.
